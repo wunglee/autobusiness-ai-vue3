@@ -1,3 +1,4 @@
+<!-- src/views/Workspace/TaskConfig/AttributeBuilder.vue - 添加工作路径属性 -->
 <template>
   <div class="attribute-builder">
     <div class="builder-header">
@@ -153,12 +154,13 @@ watch(() => props.attributes, () => {
   initializeAttributes()
 }, { deep: true, immediate: true })
 
-// 系统属性定义
+// 🔥 系统属性定义 - 添加了工作路径属性
 const systemAttributes = ref([
   { key: 'title', label: '任务标题', type: 'text', required: true, icon: '📝' },
   { key: 'description', label: '任务描述', type: 'textarea', required: true, icon: '📄' },
   { key: 'assignee', label: '负责智能体', type: 'agent_select', required: true, icon: '🤖' },
   { key: 'status', label: '任务状态', type: 'status_select', required: true, icon: '🔄' },
+  { key: 'workPath', label: '工作路径', type: 'text', required: true, icon: '📂' }, // 🔥 新添加的工作路径属性
   { key: 'budget', label: '预算', type: 'currency', required: false, icon: '💰' },
   { key: 'remainingBudget', label: '剩余预算', type: 'currency', required: false, icon: '💳' },
   { key: 'progress', label: '完成进度', type: 'percentage', required: false, icon: '📊' },

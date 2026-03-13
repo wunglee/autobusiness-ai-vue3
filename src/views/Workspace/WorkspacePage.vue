@@ -1,31 +1,22 @@
 <template>
   <div class="workspace-page">
-    <!-- 左侧工作区列表 -->
-    <div
-        class="workspace-resize-sidebar"
-        :style="{ width: sidebarWidth + 'px' }"
-    >
-      <WorkspaceList
-          :workspaces="workspaces"
-          :activeWorkspaceId="activeWorkspaceId"
-          @select-workspace="selectWorkspace"
-          @create-workspace="handleCreateWorkspace"
-          @edit-workspace="handleEditWorkspace"
-          @duplicate-workspace="handleDuplicateWorkspace"
-          @export-workspace="handleExportWorkspace"
-          @delete-workspace="handleDeleteWorkspace"
-      />
-      <!-- 拖拽条（调整左侧宽度） -->
-      <div
-          class="resize-bar"
-          @mousedown="startSidebarResize"
-          @mouseenter="showSidebarResizeCursor"
-          @mouseleave="hideSidebarResizeCursor"
-      ></div>
+    <!-- 顶部面包屑导航 -->
+    <div class="workspace-topbar">
+      <div class="topbar-left">
+        <el-button :icon="ArrowLeft" text @click="goBack">返回</el-button>
+        <el-divider direction="vertical" />
+        <span class="workspace-name-display">
+          <span class="ws-icon">{{ currentWorkspace?.icon || '📁' }}</span>
+          {{ currentWorkspace?.name || '工作空间' }}
+        </span>
+      </div>
+      <div class="topbar-right">
+        <el-button size="small" :icon="Setting" @click="handleEditWorkspace">空间设置</el-button>
+      </div>
     </div>
 
-    <!-- 主工作区 -->
-    <div class="workspace-main" :class="{ 'with-agent-sidebar': !showAgentTeamChat }">
+    <!-- 主工作区（原来的竖向Tab + 内容） -->
+    <div class="workspace-body" :class="{ 'with-agent-sidebar': !showAgentTeamChat }">
       <el-tabs
           v-model="activeMainTab"
           tab-position="left"
@@ -71,450 +62,213 @@
         @minimize="handleMinimizeAgentTeam"
         @close="handleCloseAgentTeam"
     />
-    <!-- 创建工作区对话框 -->
+
+    <!-- 编辑工作区对话框 -->
     <WorkspaceConfigDialog
-        v-model="showCreateDialog"
-        :editing="!!editingWorkspace"
-        :value="editingWorkspace"
+        v-model="showConfigDialog"
+        :editing="true"
+        :value="currentWorkspace"
         @confirm="saveWorkspace"
-        @cancel="cancelWorkspaceForm"
+        @cancel="showConfigDialog = false"
     />
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted, watch } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { ChatDotRound, ArrowLeft } from '@element-plus/icons-vue'
-import WorkspaceList from '@/views/Workspace/WorkspaceList.vue'
+import { ChatDotRound, ArrowLeft, Setting } from '@element-plus/icons-vue'
 import FileManager from '@/views/Workspace/FileManager.vue'
 import TaskBoard from '@/views/Workspace/TaskBoard.vue'
 import AgentTeamChat from '@/views/Workspace/AgentTeamChat.vue'
-import { useResizePanel } from '@/components/useResizePanel'
 import WorkspaceConfigDialog from './WorkspaceConfigDialog.vue'
 
-// ======= 原有数据与业务方法 =======
-const activeWorkspaceId = ref(null)
-const workspaces = ref([])
+const router = useRouter()
+const route = useRoute()
+
+// ======= 数据 =======
+const currentWorkspace = ref(null)
 const currentFiles = ref([])
 const showAgentTeamChat = ref(false)
-const showCreateDialog = ref(false)
-const editingWorkspace = ref(null)
-const activeMainTab = ref('taskBoard') // 默认显示任务看板
-const workspaceForm = ref({
-  name: '',
-  description: '',
-  type: 'private'
+const showConfigDialog = ref(false)
+const activeMainTab = ref('taskBoard')
+
+// ======= 初始化 =======
+onMounted(() => {
+  loadWorkspace(route.params.id)
 })
 
-onMounted(() => {
+watch(() => route.params.id, (newId) => {
+  if (newId) loadWorkspace(newId)
+})
 
-  // 初始化工作区数据
-  workspaces.value = [
+function loadWorkspace(id) {
+  // 模拟数据：实际项目中应根据 id 从 store / API 获取
+  const wsId = Number(id) || id
+  const allWorkspaces = [
+    { id: 1, name: '私域项目', icon: '🔒', description: '私有文件和个人开发项目', type: 'private' },
+    { id: 2, name: '醒客智能体', icon: '🤖', description: '醒客自主智能体前端开发', type: 'private' },
+    { id: 3, name: '数据分析平台', icon: '📊', description: '团队数据分析平台', type: 'public' },
+    { id: 4, name: 'API 文档管理', icon: '📖', description: 'API 文档管理', type: 'public' },
+    { id: 5, name: '旧版后台系统', icon: '📦', description: '旧版管理后台', type: 'public' }
+  ]
+  currentWorkspace.value = allWorkspaces.find(w => w.id === wsId) || {
+    id: wsId, name: '工作空间', icon: '📁', description: ''
+  }
+  loadFiles(wsId)
+}
+
+function loadFiles(workspaceId) {
+  // 模拟文件数据（与原 WorkspacePage 一致）
+  currentFiles.value = [
     {
-      id: 1,
-      name: '私域',
-      description: '私有文件和项目',
-      status: 'active',
-      type: 'private'
+      id: 'doc1', name: 'Documents', type: 'folder',
+      children: [
+        { id: 'doc1-1', name: 'README.md', type: 'file', content: '# 项目说明\n\n这是一个项目的说明文档。' },
+        { id: 'doc1-2', name: 'notes.txt', type: 'file', content: '一些笔记内容...' }
+      ]
     },
     {
-      id: 2,
-      name: '公域',
-      description: '公共资源和共享项目',
-      status: 'idle',
-      type: 'public'
+      id: 'src1', name: 'Source', type: 'folder',
+      children: [
+        { id: 'src1-1', name: 'main.js', type: 'file', content: '// 主入口文件\nconsole.log("hello")' },
+        { id: 'src1-2', name: 'utils.js', type: 'file', content: '// 工具函数\nexport function add(a, b) { return a + b }' }
+      ]
     }
   ]
-  // 默认选中第一个工作区
-  if (workspaces.value.length > 0) {
-    selectWorkspace(workspaces.value[0].id)
-  }
-})
-
-watch(activeWorkspaceId, (newId) => {
-  if (newId) {
-    loadFilesForWorkspace(newId)
-  }
-})
-
-const selectWorkspace = (id) => {
-  activeWorkspaceId.value = id
-  workspaces.value.forEach(w => {
-    w.status = w.id === id ? 'active' : 'idle'
-  })
 }
 
-const loadFilesForWorkspace = (workspaceId) => {
-  if (workspaceId === 1) {
-    currentFiles.value = [
-      {
-        id: 'doc1',
-        name: 'Documents',
-        type: 'folder',
-        children: [
-          { id: 'doc1-1', name: 'README.md', type: 'file', content: '# 项目说明\n\n这是一个私有项目的说明文档。' },
-          { id: 'doc1-2', name: 'notes.txt', type: 'file', content: '一些私人笔记内容...' }
-        ]
-      },
-      {
-        id: 'contracts1',
-        name: 'Contracts',
-        type: 'folder',
-        children: [
-          {
-            id: 'legal1',
-            name: 'Legal',
-            type: 'folder',
-            children: [
-              { id: 'nda1', name: 'NDA.pdf', type: 'file', content: '保密协议内容...' },
-              {
-                id: 'agreements1',
-                name: 'Agreements',
-                type: 'folder',
-                children: [
-                  {
-                    id: 'client1',
-                    name: 'Client',
-                    type: 'folder',
-                    children: [
-                      { id: 'service1', name: 'ServiceAgreement.pdf', type: 'file', content: '服务协议内容...' }
-                    ]
-                  },
-                  {
-                    id: 'vendor1',
-                    name: 'Vendor',
-                    type: 'folder',
-                    children: []
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      },
-      {
-        id: 'reports1',
-        name: 'Reports',
-        type: 'folder',
-        children: []
-      },
-      {
-        id: 'media1',
-        name: 'Media',
-        type: 'folder',
-        children: [
-          {
-            id: 'images1',
-            name: 'Images',
-            type: 'folder',
-            children: [
-              {
-                id: 'vacation1',
-                name: 'SummerVacation',
-                type: 'folder',
-                children: [
-                  { id: 'beach1', name: 'BeachPhoto.jpg', type: 'file', content: '图片文件' },
-                  { id: 'sunset1', name: 'SunsetView.jpg', type: 'file', content: '图片文件' }
-                ]
-              }
-            ]
-          },
-          {
-            id: 'videos1',
-            name: 'Videos',
-            type: 'folder',
-            children: [
-              {
-                id: 'tutorials1',
-                name: 'Tutorials',
-                type: 'folder',
-                children: [
-                  { id: 'onboarding1', name: 'Onboarding.mp4', type: 'file', content: '视频文件' },
-                  { id: 'feature2-1', name: 'Feature2.mp4', type: 'file', content: '视频文件' }
-                ]
-              }
-            ]
-          },
-          {
-            id: 'presentations1',
-            name: 'Presentations',
-            type: 'folder',
-            children: [
-              { id: 'feature2-2', name: 'Feature2.mp4', type: 'file', content: '演示文件' }
-            ]
-          }
-        ]
-      }
-    ]
-  } else if (workspaceId === 2) {
-    currentFiles.value = [
-      {
-        id: 'public-docs',
-        name: 'PublicDocuments',
-        type: 'folder',
-        children: [
-          { id: 'pub1', name: 'Guidelines.md', type: 'file', content: '# 公共指南\n\n这是公共项目的指导文档。' },
-          { id: 'pub2', name: 'API-Documentation.md', type: 'file', content: '# API 文档\n\n## 接口说明\n\n...' }
-        ]
-      },
-      {
-        id: 'shared-resources',
-        name: 'SharedResources',
-        type: 'folder',
-        children: [
-          { id: 'template1', name: 'Template.docx', type: 'file', content: '模板文件内容...' },
-          { id: 'template2', name: 'Presentation.pptx', type: 'file', content: '演示模板...' }
-        ]
-      },
-      {
-        id: 'community',
-        name: 'Community',
-        type: 'folder',
-        children: [
-          { id: 'contrib1', name: 'Contributors.md', type: 'file', content: '# 贡献者列表\n\n...' },
-          { id: 'guide1', name: 'ContributionGuide.md', type: 'file', content: '# 贡献指南\n\n...' }
-        ]
-      }
-    ]
-  }
+// ======= 导航 =======
+function goBack() {
+  router.push({ name: 'Workspace' })
 }
 
-const handleCreateWorkspace = () => {
-  editingWorkspace.value = null
-  workspaceForm.value = {
-    name: '',
-    description: '',
-    type: 'private'
-  }
-  showCreateDialog.value = true
+// ======= 空间设置 =======
+function handleEditWorkspace() {
+  showConfigDialog.value = true
 }
 
-const handleEditWorkspace = (workspace) => {
-  editingWorkspace.value = workspace
-  workspaceForm.value = {
-    name: workspace.name,
-    description: workspace.description,
-    type: workspace.type || 'private'
+function saveWorkspace(formData) {
+  if (currentWorkspace.value) {
+    Object.assign(currentWorkspace.value, {
+      name: formData.name,
+      description: formData.description
+    })
+    ElMessage.success('空间设置已更新')
   }
-  showCreateDialog.value = true
+  showConfigDialog.value = false
 }
 
-const handleDuplicateWorkspace = (workspace) => {
-  const newWorkspace = {
-    ...workspace,
-    id: Date.now(),
-    name: `${workspace.name} (副本)`,
-    status: 'idle'
-  }
-  workspaces.value.push(newWorkspace)
-  ElMessage.success('工作区已复制')
-}
-
-const handleExportWorkspace = (workspace) => {
-  const data = {
-    workspace,
-    files: currentFiles.value
-  }
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `${workspace.name}-export.json`
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  URL.revokeObjectURL(url)
-  ElMessage.success('工作区已导出')
-}
-
-const handleDeleteWorkspace = (workspace) => {
-  const index = workspaces.value.findIndex(w => w.id === workspace.id)
-  if (index !== -1) {
-    workspaces.value.splice(index, 1)
-    if (activeWorkspaceId.value === workspace.id) {
-      activeWorkspaceId.value = workspaces.value[0]?.id || null
-    }
-  }
-}
-
-const saveWorkspace = () => {
-  if (!workspaceForm.value.name.trim()) {
-    ElMessage.warning('请输入工作区名称')
-    return
-  }
-
-  if (editingWorkspace.value) {
-    Object.assign(editingWorkspace.value, workspaceForm.value)
-    ElMessage.success('工作区已更新')
-  } else {
-    const newWorkspace = {
-      id: Date.now(),
-      name: workspaceForm.value.name.trim(),
-      description: workspaceForm.value.description.trim(),
-      type: workspaceForm.value.type,
-      status: 'idle'
-    }
-    workspaces.value.push(newWorkspace)
-    ElMessage.success('工作区已创建')
-  }
-  showCreateDialog.value = false
-}
-
-const cancelWorkspaceForm = () => {
-  showCreateDialog.value = false
-  editingWorkspace.value = null
-}
-
-const handleCreateFile = (fileName) => {
-  const newFile = {
-    id: Date.now().toString(),
-    name: fileName,
-    type: 'file',
-    content: ''
-  }
-  currentFiles.value.push(newFile)
+// ======= 文件操作 =======
+function handleCreateFile(fileName) {
+  currentFiles.value.push({ id: Date.now().toString(), name: fileName, type: 'file', content: '' })
   ElMessage.success('文件创建成功')
 }
 
-const handleCreateFolder = (folderName) => {
-  const newFolder = {
-    id: Date.now().toString(),
-    name: folderName,
-    type: 'folder',
-    children: []
-  }
-  currentFiles.value.push(newFolder)
+function handleCreateFolder(folderName) {
+  currentFiles.value.push({ id: Date.now().toString(), name: folderName, type: 'folder', children: [] })
   ElMessage.success('文件夹创建成功')
 }
 
-const handleRenameFile = ({ newName, ...file }) => {
-  const renameInTree = (items) => {
+function handleRenameFile({ newName, ...file }) {
+  const rename = (items) => {
     for (let item of items) {
-      if (item.id === file.id) {
-        item.name = newName
-        return true
-      }
-      if (item.children && renameInTree(item.children)) {
-        return true
-      }
+      if (item.id === file.id) { item.name = newName; return true }
+      if (item.children && rename(item.children)) return true
     }
     return false
   }
-  if (renameInTree(currentFiles.value)) {
-    ElMessage.success('重命名成功')
-  }
+  if (rename(currentFiles.value)) ElMessage.success('重命名成功')
 }
 
-const handleDeleteFile = (file) => {
-  const deleteFromTree = (items) => {
+function handleDeleteFile(file) {
+  const del = (items) => {
     for (let i = 0; i < items.length; i++) {
-      if (items[i].id === file.id) {
-        items.splice(i, 1)
-        return true
-      }
-      if (items[i].children && deleteFromTree(items[i].children)) {
-        return true
-      }
+      if (items[i].id === file.id) { items.splice(i, 1); return true }
+      if (items[i].children && del(items[i].children)) return true
     }
     return false
   }
-  if (deleteFromTree(currentFiles.value)) {
-    ElMessage.success('删除成功')
-  }
+  if (del(currentFiles.value)) ElMessage.success('删除成功')
 }
 
-const handleSaveContent = ({ fileId, content }) => {
-  const saveInTree = (items) => {
+function handleSaveContent({ fileId, content }) {
+  const save = (items) => {
     for (let item of items) {
-      if (item.id === fileId) {
-        item.content = content
-        return true
-      }
-      if (item.children && saveInTree(item.children)) {
-        return true
-      }
+      if (item.id === fileId) { item.content = content; return true }
+      if (item.children && save(item.children)) return true
     }
     return false
   }
-  if (saveInTree(currentFiles.value)) {
-    ElMessage.success('文件已保存')
-  }
+  if (save(currentFiles.value)) ElMessage.success('文件已保存')
 }
 
-// 智能体团队相关方法
-const handleOpenAgentTeam = () => {
-  showAgentTeamChat.value = true
-}
-
-const handleMinimizeAgentTeam = () => {
-  showAgentTeamChat.value = false
-}
-
-const handleCloseAgentTeam = () => {
-  showAgentTeamChat.value = false
-}
-
-// ======= 拖拽宽度调整逻辑 =======
-const sidebarWidth = ref(240)
-
-// 左侧
-const {
-  startResize: startSidebarResize,
-  showResizeCursor: showSidebarResizeCursor,
-  hideResizeCursor: hideSidebarResizeCursor
-} = useResizePanel({
-  widthRef: sidebarWidth,
-  direction: 'horizontal',
-  min: 120,
-  max: 400,
-  reverse: false
-})
+// ======= 智能体团队 =======
+function handleOpenAgentTeam() { showAgentTeamChat.value = true }
+function handleMinimizeAgentTeam() { showAgentTeamChat.value = false }
+function handleCloseAgentTeam() { showAgentTeamChat.value = false }
 </script>
 
 <style scoped>
 .workspace-page {
   display: flex;
+  flex-direction: column;
   height: 100%;
   background-color: #f5f7fa;
   overflow: hidden;
   position: relative;
 }
 
-.workspace-resize-sidebar {
-  flex-shrink: 0;
-  position: relative;
-  background: #f4f5fa;
-  /* 宽度由JS控制 */
+/* ===== 顶部导航栏 ===== */
+.workspace-topbar {
   display: flex;
-  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 20px;
+  height: 48px;
+  background: #fff;
+  border-bottom: 1px solid #e4e7ed;
+  flex-shrink: 0;
 }
 
-.resize-bar {
-  width: 5px;
-  background: #e4e7ed;
-  cursor: col-resize;
-  transition: background 0.2s;
-  position: absolute;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  z-index: 10;
-}
-.resize-bar:hover,
-.resize-bar:active {
-  background: #b5bac8;
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
-.workspace-main {
+.workspace-name-display {
+  font-size: 15px;
+  font-weight: 600;
+  color: #303133;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ws-icon {
+  font-size: 18px;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ===== 主体区域 ===== */
+.workspace-body {
   flex: 1;
-  background-color: white;
   overflow: hidden;
-  position: relative;
-  min-width: 0;
   transition: margin-right 0.3s ease;
 }
 
+.workspace-body.with-agent-sidebar {
+  margin-right: 56px;
+}
+
+/* ===== 竖向 Tab 样式（与原版一致）===== */
 .workspace-main-tabs {
   height: 100%;
   --el-tabs-header-height: 100%;
@@ -543,31 +297,24 @@ const {
   border: none;
   border-bottom: 1px solid #e4e7ed;
   border-radius: 0;
-  padding: 20px 8px; /* 调整padding */
+  padding: 20px 8px;
   margin: 0;
   font-size: 14px;
   font-weight: 500;
   color: #606266;
   background: transparent;
   transition: all 0.2s;
-  writing-mode: vertical-rl; /* 设置竖向排列 */
+  writing-mode: vertical-rl;
   text-orientation: mixed;
   min-height: auto;
   height: auto;
 }
-.workspace-main.with-agent-sidebar {
-  margin-right: 56px; /* 智能体侧边栏宽度 + 一些余量 */
-}
+
 .workspace-main-tabs :deep(.el-tabs__item:hover) {
   background: #f5f7fa;
   color: #409eff;
 }
-/* 响应式设计中添加：移动端时取消边距 */
-@media (max-width: 768px) {
-  .workspace-main.with-agent-sidebar {
-    margin-right: 0;
-  }
-}
+
 .workspace-main-tabs :deep(.el-tabs__item.is-active) {
   background: #ffffff;
   color: #409eff;
@@ -587,6 +334,7 @@ const {
   overflow: hidden;
 }
 
+/* ===== 智能体侧边栏（与原版一致）===== */
 .agent-team-sidebar {
   width: 48px;
   height: 100%;
@@ -633,33 +381,10 @@ const {
   transform: rotate(90deg);
 }
 
-.dialog-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-/* 响应式设计 */
+/* ===== 响应式 ===== */
 @media (max-width: 768px) {
-  .workspace-page {
-    flex-direction: column;
-  }
-
-  .workspace-resize-sidebar {
-    width: 100% !important;
-    height: 200px;
-    border-right: none;
-    border-bottom: 1px solid #e4e7ed;
-  }
-
-  .resize-bar {
-    width: 100%;
-    height: 5px;
-    cursor: row-resize;
-    bottom: 0;
-    right: 0;
-    left: 0;
-    top: auto;
+  .workspace-body.with-agent-sidebar {
+    margin-right: 0;
   }
 
   .agent-team-sidebar {

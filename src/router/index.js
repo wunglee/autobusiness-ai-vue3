@@ -1,5 +1,6 @@
 import WorkspaceLayout from '@/layouts/WorkspaceLayout.vue'
 import HomePage from '@/views/HomePage.vue'
+import WorkspaceHomePage from '@/views/Workspace/WorkspaceHomePage.vue'
 import WorkspacePage from '@/views/Workspace/WorkspacePage.vue'
 import AgentConfigPage from '@/views/AgentConfig/AgentConfigPage.vue'
 import McpPage from '@/views/Mcp/McpPage.vue'
@@ -20,7 +21,13 @@ const routes = [
       {
         path: 'workspace',
         name: 'Workspace',
-        component: WorkspacePage
+        component: WorkspaceHomePage
+      },
+      {
+        path: 'workspace/:id',
+        name: 'WorkspaceDetail',
+        component: WorkspacePage,
+        props: true
       },
       {
         path: 'agent',

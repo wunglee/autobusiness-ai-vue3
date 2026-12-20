@@ -191,6 +191,15 @@ import {
   Tools
 } from '@element-plus/icons-vue'
 import AgentTab from '../Workspace/ConfigTabs/AgentTab.vue'
+import { agentApi, chatApi } from '@/api'
+
+// Props
+const props = defineProps({
+  workspaceId: {
+    type: [String, Number],
+    required: true
+  }
+})
 
 // 响应式数据
 const messages = ref([])
@@ -205,14 +214,8 @@ const mentionMenuStyle = ref({})
 const mentionKeyword = ref('')
 const currentMentionPosition = ref(0)
 
-// 智能体列表
-const allAgents = ref([
-  { id: 1, name: 'XX助手', description: '专业的编程助手', category: '编程助手', tools: ['代码生成', '代码优化', '错误检查'] },
-  { id: 2, name: 'YY助手', description: '数据分析专家', category: '数据分析', tools: ['数据清洗', '统计分析', '可视化'] },
-  { id: 3, name: 'CC助手', description: '文档编写助手', category: '文档助手', tools: ['文档生成', '格式转换', '翻译'] },
-  { id: 4, name: 'DD助手', description: '项目管理助手', category: '管理工具', tools: ['任务分配', '进度跟踪'] },
-  { id: 5, name: 'EE助手', description: '测试工程师助手', category: '测试工具', tools: ['自动化测试', '质量保证'] }
-])
+// 智能体列表(来自全局智能体配置)
+const allAgents = ref([])
 
 const selectedAgentList = ref([])
 
@@ -550,40 +553,25 @@ const saveAgentSelection = () => {
   ElMessage.success('智能体配置已保存')
 }
 
-// 发送消息
-const sendMessage = () => {
+// 发送消息(持久化与模拟回复在 chatApi)
+const sendMessage = async () => {
   const content = extractMessageContent()
   if (!content.text.trim() && content.mentions.length === 0) return
 
-  // 添加用户消息
-  messages.value.push({
-    id: Date.now(),
-    role: 'user',
-    content: content.text,
-    mentions: content.mentions,
-    timestamp: new Date()
-  })
+  const userMessage = await chatApi.sendMessage(
+      props.workspaceId,
+      { text: content.text, mentions: content.mentions },
+      (reply) => {
+        messages.value.push(reply)
+        scrollToBottom()
+      }
+  )
+  messages.value.push(userMessage)
 
-  // 清空输入框
-  messageInput.value.innerHTML = ''
+  // 清空输入框(textContent 等效清空所有子节点,避免 innerHTML)
+  messageInput.value.textContent = ''
   hasContent.value = false
   mentionedAgents.value = []
-
-  // 模拟智能体回复
-  if (content.mentions.length > 0) {
-    content.mentions.forEach((agent, index) => {
-      setTimeout(() => {
-        messages.value.push({
-          id: Date.now() + index,
-          role: 'agent',
-          agentName: agent.name,
-          content: `收到您的消息，我是${agent.name}，正在为您处理...`,
-          timestamp: new Date()
-        })
-        scrollToBottom()
-      }, 300 + index * 500)
-    })
-  }
 
   scrollToBottom()
 }
@@ -619,20 +607,13 @@ const formatTime = (timestamp) => {
 }
 
 // 生命周期
-onMounted(() => {
-  // 初始化消息
-  messages.value = [
-    {
-      id: 1,
-      role: 'agent',
-      agentName: '系统',
-      content: '欢迎使用智能体团队群聊！使用 @ 可以提及智能体。',
-      timestamp: new Date()
-    }
-  ]
+onMounted(async () => {
+  // 加载智能体与历史消息
+  allAgents.value = await agentApi.list()
+  messages.value = await chatApi.listMessages(props.workspaceId)
 
   // 初始化选中的智能体（默认选中前两个）
-  selectedAgentList.value = [allAgents.value[0], allAgents.value[1]]
+  selectedAgentList.value = allAgents.value.slice(0, 2)
 })
 
 onUnmounted(() => {

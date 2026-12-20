@@ -230,6 +230,7 @@ import {
   CircleClose,
   CopyDocument
 } from '@element-plus/icons-vue'
+import { datasourceApi } from '@/api'
 
 const datasourceList = ref([])
 const selectedDatasource = ref(null)
@@ -258,52 +259,15 @@ const testResult = reactive({
 })
 
 // 1. 初始化数据并自动选中第一个
-onMounted(() => {
-  loadDatasourceList()
-  // 数据异步也没关系，这里同步直接选第一个
+onMounted(async () => {
+  await loadDatasourceList()
   if (datasourceList.value.length > 0) {
     selectDatasource(datasourceList.value[0])
   }
 })
 
-const loadDatasourceList = () => {
-  datasourceList.value = [
-    {
-      id: 1,
-      name: '用户数据库',
-      type: 'mysql',
-      host: 'localhost',
-      port: 3306,
-      database: 'user_db',
-      username: 'root',
-      password: '123456',
-      status: 'tested',
-      description: '用户相关数据存储'
-    },
-    {
-      id: 2,
-      name: '产品数据库',
-      type: 'postgresql',
-      host: '192.168.1.100',
-      port: 5432,
-      database: 'product_db',
-      username: 'admin',
-      password: 'admin123',
-      status: 'untested',
-      description: '产品信息数据库'
-    },
-    {
-      id: 3,
-      name: 'Redis缓存',
-      type: 'redis',
-      host: 'redis.example.com',
-      port: 6379,
-      username: '',
-      password: 'redis_pass',
-      status: 'failed',
-      description: '缓存数据库'
-    }
-  ]
+const loadDatasourceList = async () => {
+  datasourceList.value = await datasourceApi.list()
 }
 
 // 2. 选中某项，表单同步
@@ -329,11 +293,11 @@ const selectDatasource = (ds) => {
   })
 }
 
-// 3. 新建时取消选中并清空表单
+// 3. 新建时取消选中并清空表单(草稿仅为展示状态,保存时才持久化)
 const createDatasource = () => {
-  // 生成一个未命名但唯一的数据源对象
+  // 草稿用固定 id,保存成功后由 api 分配真实 id
   const newDs = {
-    id: Date.now(),
+    id: '__draft__',
     name: '未命名',
     type: 'mysql',
     host: '',
@@ -345,7 +309,7 @@ const createDatasource = () => {
     description: '',
     status: 'untested'
   }
-  // 添加到列表头部或尾部
+  // 添加到列表尾部
   datasourceList.value.push(newDs)
   // 自动选中该项
   selectedDatasource.value = newDs
@@ -360,7 +324,7 @@ const onFormChange = () => {
   datasourceForm.status = 'untested'
 }
 
-const saveDatasource = () => {
+const saveDatasource = async () => {
   if (!datasourceForm.name.trim() || datasourceForm.name.trim() === '未命名') {
     ElMessage.warning('请为新建数据源输入名称')
     return
@@ -370,56 +334,41 @@ const saveDatasource = () => {
     return
   }
   saving.value = true
-  setTimeout(() => {
-    if (datasourceForm.id) {
-      const index = datasourceList.value.findIndex(ds => ds.id === datasourceForm.id)
-      if (index > -1) {
-        datasourceList.value[index] = { ...datasourceForm }
-        selectedDatasource.value = datasourceList.value[index]
-      }
-      ElMessage.success('数据源更新成功')
-    } else {
-      const newDs = {
-        ...datasourceForm,
-        id: Date.now(),
-        status: 'untested'
-      }
-      datasourceList.value.push(newDs)
-      // 新建后自动选中
-      selectedDatasource.value = newDs
-      Object.assign(datasourceForm, newDs)
-      ElMessage.success('数据源创建成功')
-    }
-    saving.value = false
-  }, 500)
+  const isDraft = !datasourceForm.id || datasourceForm.id === '__draft__'
+  if (!isDraft) {
+    await datasourceApi.update(datasourceForm.id, { ...datasourceForm })
+    ElMessage.success('数据源更新成功')
+  } else {
+    const { id: _draftId, ...data } = datasourceForm
+    await datasourceApi.create(data)
+    ElMessage.success('数据源创建成功')
+  }
+  await loadDatasourceList()
+  // 保存后选中对应项
+  const saved = datasourceList.value.find(ds => ds.id === datasourceForm.id)
+      || datasourceList.value[datasourceList.value.length - 1]
+  if (saved) selectDatasource(saved)
+  saving.value = false
 }
 
-const testConnection = () => {
+const testConnection = async () => {
   if (!datasourceForm.host.trim() || !datasourceForm.username.trim()) {
     ElMessage.warning('请填写连接信息后再测试')
     return
   }
   testing.value = true
-  setTimeout(() => {
-    const success = Math.random() > 0.3
-    testResult.success = success
-    testResult.message = success
-        ? '数据库连接测试成功！'
-        : '连接失败，请检查配置信息'
-    testResult.details = success
-        ? `服务器: ${datasourceForm.host}:${datasourceForm.port}\n数据库: ${datasourceForm.database}\n连接时间: ${new Date().toLocaleString()}`
-        : '错误代码: 1045\n错误信息: Access denied for user'
-    if (selectedDatasource.value) {
-      selectedDatasource.value.status = success ? 'tested' : 'failed'
-      datasourceForm.status = selectedDatasource.value.status
-      const index = datasourceList.value.findIndex(ds => ds.id === selectedDatasource.value.id)
-      if (index > -1) {
-        datasourceList.value[index].status = selectedDatasource.value.status
-      }
-    }
-    testing.value = false
-    showTestResult.value = true
-  }, 1500)
+  const isDraft = !datasourceForm.id || datasourceForm.id === '__draft__'
+  const result = await datasourceApi.testConnection(isDraft ? null : datasourceForm.id, { ...datasourceForm })
+  testResult.success = result.success
+  testResult.message = result.message
+  testResult.details = result.details
+  datasourceForm.status = result.success ? 'tested' : 'failed'
+  if (!isDraft) {
+    await loadDatasourceList()
+    selectedDatasource.value = datasourceList.value.find(ds => ds.id === datasourceForm.id) || null
+  }
+  testing.value = false
+  showTestResult.value = true
 }
 
 const handleCommand = async (command, datasource) => {
@@ -429,13 +378,8 @@ const handleCommand = async (command, datasource) => {
       testConnection()
       break
     case 'duplicate':
-      const duplicated = {
-        ...datasource,
-        id: Date.now(),
-        name: `${datasource.name} (副本)`,
-        status: 'untested'
-      }
-      datasourceList.value.push(duplicated)
+      await datasourceApi.copy(datasource.id)
+      await loadDatasourceList()
       ElMessage.success('数据源复制成功')
       break
     case 'delete':
@@ -445,14 +389,12 @@ const handleCommand = async (command, datasource) => {
             '确认删除',
             { type: 'warning' }
         )
-        const index = datasourceList.value.findIndex(ds => ds.id === datasource.id)
-        if (index > -1) {
-          datasourceList.value.splice(index, 1)
-          if (selectedDatasource.value?.id === datasource.id) {
-            selectedDatasource.value = null
-          }
-          ElMessage.success('数据源删除成功')
+        await datasourceApi.remove(datasource.id)
+        if (selectedDatasource.value?.id === datasource.id) {
+          selectedDatasource.value = null
         }
+        await loadDatasourceList()
+        ElMessage.success('数据源删除成功')
       } catch {
         // 用户取消
       }

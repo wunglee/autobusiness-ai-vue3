@@ -364,6 +364,7 @@ import {
   CircleClose,
   CopyDocument
 } from '@element-plus/icons-vue'
+import { llmApi } from '@/api'
 
 // 响应式数据
 const llmList = ref([])
@@ -399,51 +400,15 @@ const testResult = reactive({
 })
 
 // 初始化数据
-onMounted(() => {
-  loadLlmList()
-})
-
-const loadLlmList = () => {
-  // 模拟数据
-  llmList.value = [
-    {
-      id: 1,
-      name: 'GPT-4',
-      type: 'OpenAI',
-      url: 'https://api.openai.com/v1',
-      model: 'gpt-4o',
-      status: 'tested',
-      temperature: 0.7,
-      maxTokens: 4096,
-      description: 'OpenAI GPT-4 模型'
-    },
-    {
-      id: 2,
-      name: 'Claude-3.5',
-      type: 'Anthropic',
-      url: 'https://api.anthropic.com',
-      model: 'claude-3-5-sonnet-20241022',
-      status: 'tested',
-      temperature: 0.5,
-      maxTokens: 8192,
-      description: 'Anthropic Claude 3.5 模型'
-    },
-    {
-      id: 3,
-      name: 'Gemini Pro',
-      type: 'Google',
-      url: 'https://generativelanguage.googleapis.com/v1',
-      model: 'gemini-pro',
-      status: 'untested',
-      temperature: 0.8,
-      maxTokens: 2048,
-      description: 'Google Gemini Pro 模型'
-    }
-  ]
-
+onMounted(async () => {
+  await loadLlmList()
   if (llmList.value.length > 0) {
     selectLlm(llmList.value[0])
   }
+})
+
+const loadLlmList = async () => {
+  llmList.value = await llmApi.list()
 }
 
 const selectLlm = (llm) => {
@@ -497,7 +462,7 @@ const addLlm = () => {
   })
 }
 
-const saveLlm = () => {
+const saveLlm = async () => {
   if (!llmForm.name.trim()) {
     ElMessage.warning('请输入大模型名称')
     return
@@ -510,41 +475,21 @@ const saveLlm = () => {
 
   saving.value = true
 
-  setTimeout(() => {
-    if (llmForm.id) {
-      // 更新现有大模型
-      const index = llmList.value.findIndex(llm => llm.id === llmForm.id)
-      if (index > -1) {
-        llmList.value[index] = { ...llmForm, type: getProviderType(llmForm.url) }
-        selectedLlm.value = llmList.value[index]
-      }
-      ElMessage.success('大模型配置更新成功')
-    } else {
-      // 创建新大模型
-      const newLlm = {
-        ...llmForm,
-        id: Date.now(),
-        type: getProviderType(llmForm.url),
-        status: 'untested'
-      }
-      llmList.value.push(newLlm)
-      selectedLlm.value = newLlm
-      llmForm.id = newLlm.id
-      ElMessage.success('大模型配置创建成功')
-    }
-    saving.value = false
-  }, 500)
+  // type 由 api 层根据 url 推断
+  if (llmForm.id) {
+    await llmApi.update(llmForm.id, { ...llmForm })
+    ElMessage.success('大模型配置更新成功')
+  } else {
+    const created = await llmApi.create({ ...llmForm })
+    llmForm.id = created.id
+    ElMessage.success('大模型配置创建成功')
+  }
+  await loadLlmList()
+  selectedLlm.value = llmList.value.find(l => l.id === llmForm.id) || null
+  saving.value = false
 }
 
-const getProviderType = (url) => {
-  if (url.includes('openai.com')) return 'OpenAI'
-  if (url.includes('anthropic.com')) return 'Anthropic'
-  if (url.includes('googleapis.com')) return 'Google'
-  if (url.includes('azure.com')) return 'Azure'
-  return 'Custom'
-}
-
-const testConnection = () => {
+const testConnection = async () => {
   if (!llmForm.url.trim() || !llmForm.token.trim()) {
     ElMessage.warning('请填写API地址和密钥后再测试')
     return
@@ -552,34 +497,20 @@ const testConnection = () => {
 
   testing.value = true
 
-  // 模拟连接测试
-  setTimeout(() => {
-    const success = Math.random() > 0.2 // 80%成功率
+  const result = await llmApi.testConnection(llmForm.id, { ...llmForm })
+  testResult.success = result.success
+  testResult.message = result.message
+  testResult.response = result.response
+  testResult.error = result.error
+  llmForm.status = result.success ? 'tested' : 'failed'
 
-    testResult.success = success
-    testResult.message = success
-        ? '模型连接测试成功！API可以正常使用。'
-        : '连接失败，请检查API地址和密钥是否正确。'
-    testResult.response = success
-        ? '你好！我是AI助手，很高兴为您服务。这是一个测试响应，表明API连接正常。'
-        : ''
-    testResult.error = success
-        ? ''
-        : `HTTP 401: Unauthorized\nInvalid API key provided.\nURL: ${llmForm.url}`
+  if (llmForm.id) {
+    await loadLlmList()
+    selectedLlm.value = llmList.value.find(l => l.id === llmForm.id) || null
+  }
 
-    // 更新大模型状态
-    if (selectedLlm.value) {
-      selectedLlm.value.status = success ? 'tested' : 'failed'
-      llmForm.status = selectedLlm.value.status
-      const index = llmList.value.findIndex(llm => llm.id === selectedLlm.value.id)
-      if (index > -1) {
-        llmList.value[index].status = selectedLlm.value.status
-      }
-    }
-
-    testing.value = false
-    showTestResult.value = true
-  }, 2000)
+  testing.value = false
+  showTestResult.value = true
 }
 
 const handleLlmCommand = async (command, llm) => {
@@ -594,13 +525,8 @@ const handleLlmCommand = async (command, llm) => {
       break
 
     case 'duplicate':
-      const duplicated = {
-        ...llm,
-        id: Date.now(),
-        name: `${llm.name} (副本)`,
-        status: 'untested'
-      }
-      llmList.value.push(duplicated)
+      await llmApi.copy(llm.id)
+      await loadLlmList()
       ElMessage.success('大模型配置复制成功')
       break
 
@@ -612,17 +538,15 @@ const handleLlmCommand = async (command, llm) => {
             { type: 'warning' }
         )
 
-        const index = llmList.value.findIndex(l => l.id === llm.id)
-        if (index > -1) {
-          llmList.value.splice(index, 1)
-          if (selectedLlm.value?.id === llm.id) {
-            selectedLlm.value = llmList.value[0] || null
-            if (selectedLlm.value) {
-              selectLlm(selectedLlm.value)
-            }
+        await llmApi.remove(llm.id)
+        await loadLlmList()
+        if (selectedLlm.value?.id === llm.id) {
+          selectedLlm.value = llmList.value[0] || null
+          if (selectedLlm.value) {
+            selectLlm(selectedLlm.value)
           }
-          ElMessage.success('大模型配置删除成功')
         }
+        ElMessage.success('大模型配置删除成功')
       } catch {
         // 用户取消
       }

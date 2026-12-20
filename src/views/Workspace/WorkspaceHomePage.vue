@@ -205,6 +205,7 @@ import {
 } from '@element-plus/icons-vue'
 import { useNamedEntityActions } from '@/components/useNamedEntityActions'
 import WorkspaceConfigDialog from '@/views/Workspace/WorkspaceConfigDialog.vue'
+import { workspaceApi } from '@/api'
 
 const router = useRouter()
 const { handleCreate, handleRename, handleDelete } = useNamedEntityActions()
@@ -240,57 +241,15 @@ const filteredWorkspaces = computed(() => {
 })
 
 // ========== 初始化 ==========
-onMounted(() => {
-  categories.value = [
-    { id: 1, name: '个人项目' },
-    { id: 2, name: '团队协作' },
-    { id: 3, name: '归档' }
-  ]
-  activeCategoryId.value = 1
+async function loadData() {
+  categories.value = await workspaceApi.listCategories()
+  workspaces.value = await workspaceApi.list()
+  if (!activeCategoryId.value && categories.value.length > 0) {
+    activeCategoryId.value = categories.value[0].id
+  }
+}
 
-  workspaces.value = [
-    {
-      id: 1, name: '私域项目', categoryId: 1,
-      description: '私有文件和个人开发项目管理',
-      icon: '🔒', status: 'active', progress: 65,
-      taskCount: 12, agentCount: 3, fileCount: 28,
-      updateTime: '2 小时前',
-      color: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'
-    },
-    {
-      id: 2, name: '醒客智能体', categoryId: 1,
-      description: '醒客自主智能体前端开发项目',
-      icon: '🤖', status: 'active', progress: 42,
-      taskCount: 8, agentCount: 5, fileCount: 15,
-      updateTime: '30 分钟前',
-      color: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)'
-    },
-    {
-      id: 3, name: '数据分析平台', categoryId: 2,
-      description: '团队共享的数据分析和可视化平台',
-      icon: '📊', status: 'active', progress: 30,
-      taskCount: 5, agentCount: 2, fileCount: 10,
-      updateTime: '1 天前',
-      color: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)'
-    },
-    {
-      id: 4, name: 'API 文档管理', categoryId: 2,
-      description: '团队 API 文档的统一管理和维护',
-      icon: '📖', status: 'pending', progress: 10,
-      taskCount: 3, agentCount: 1, fileCount: 6,
-      updateTime: '3 天前',
-      color: 'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)'
-    },
-    {
-      id: 5, name: '旧版后台系统', categoryId: 3,
-      description: '已完成的旧版管理后台，仅供参考',
-      icon: '📦', status: 'archived', progress: 100,
-      taskCount: 20, agentCount: 4, fileCount: 56,
-      updateTime: '2 周前',
-      color: 'linear-gradient(135deg, #a8a8a8 0%, #c0c0c0 100%)'
-    }
-  ]
-})
+onMounted(loadData)
 
 // ========== 分类操作 ==========
 function getWorkspaceCount(categoryId) {
@@ -304,7 +263,8 @@ async function handleAddCategory() {
     inputPlaceholder: '分类名称'
   })
   if (name) {
-    categories.value.push({ id: Date.now(), name })
+    await workspaceApi.createCategory(name)
+    await loadData()
     ElMessage.success('分类已创建')
   }
 }
@@ -316,7 +276,8 @@ async function handleCategoryCommand(cmd, cat) {
       label: '请输入新的分类名称'
     })
     if (newName && newName !== cat.name) {
-      cat.name = newName
+      await workspaceApi.renameCategory(cat.id, newName)
+      await loadData()
       ElMessage.success('分类已重命名')
     }
   } else if (cmd === 'delete') {
@@ -328,15 +289,12 @@ async function handleCategoryCommand(cmd, cat) {
           : `确定要删除分类 "${cat.name}" 吗？`
     })
     if (confirmed) {
-      // 将该分类下的空间移到未分类（这里简单处理，将 categoryId 置空）
-      workspaces.value.forEach(ws => {
-        if (ws.categoryId === cat.id) ws.categoryId = null
-      })
-      const idx = categories.value.findIndex(c => c.id === cat.id)
-      if (idx > -1) categories.value.splice(idx, 1)
+      // 删除分类后,其下工作区由 api 层置为未分类
+      await workspaceApi.removeCategory(cat.id)
       if (activeCategoryId.value === cat.id) {
-        activeCategoryId.value = categories.value[0]?.id || null
+        activeCategoryId.value = null
       }
+      await loadData()
       ElMessage.success('分类已删除')
     }
   }
@@ -359,59 +317,43 @@ function handleCreateWorkspace() {
   showConfigDialog.value = true
 }
 
-function handleWorkspaceCommand(cmd, ws) {
+async function handleWorkspaceCommand(cmd, ws) {
   if (cmd === 'edit') {
     editingWorkspace.value = ws
     showConfigDialog.value = true
   } else if (cmd === 'duplicate') {
-    const newWs = {
-      ...ws,
-      id: Date.now(),
-      name: `${ws.name} (副本)`,
-      status: 'pending',
-      progress: 0,
-      updateTime: '刚刚'
-    }
-    workspaces.value.push(newWs)
+    await workspaceApi.duplicate(ws.id)
+    await loadData()
     ElMessage.success('工作空间已复制')
   } else if (cmd === 'delete') {
     ElMessageBox.confirm(
         `确定要删除工作空间 "${ws.name}" 吗？此操作不可恢复。`,
         '确认删除',
         { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }
-    ).then(() => {
-      const idx = workspaces.value.findIndex(w => w.id === ws.id)
-      if (idx > -1) workspaces.value.splice(idx, 1)
+    ).then(async () => {
+      await workspaceApi.remove(ws.id)
+      await loadData()
       ElMessage.success('工作空间已删除')
     }).catch(() => {})
   }
 }
 
-function saveWorkspace(formData) {
+async function saveWorkspace(formData) {
   if (editingWorkspace.value) {
-    Object.assign(editingWorkspace.value, {
+    await workspaceApi.update(editingWorkspace.value.id, {
       name: formData.name,
       description: formData.description
     })
     ElMessage.success('工作空间已更新')
   } else {
-    const newWs = {
-      id: Date.now(),
+    await workspaceApi.create({
       name: formData.name,
       description: formData.description,
-      categoryId: activeCategoryId.value,
-      icon: '📁',
-      status: 'pending',
-      progress: 0,
-      taskCount: 0,
-      agentCount: 0,
-      fileCount: 0,
-      updateTime: '刚刚',
-      color: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'
-    }
-    workspaces.value.push(newWs)
+      categoryId: activeCategoryId.value
+    })
     ElMessage.success('工作空间已创建')
   }
+  await loadData()
   showConfigDialog.value = false
   editingWorkspace.value = null
 }

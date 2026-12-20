@@ -260,6 +260,7 @@
 import { ref, computed, watch, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Share } from '@element-plus/icons-vue'
+import { agentApi } from '@/api'
 
 // Props
 const props = defineProps({
@@ -305,14 +306,12 @@ const rules = {
   ]
 }
 
-// 示例智能体数据
-const availableAgents = ref([
-  { id: 'agent-001', name: '张三', avatar: null },
-  { id: 'agent-002', name: '李四', avatar: null },
-  { id: 'agent-003', name: '王五', avatar: null },
-  { id: 'agent-004', name: '赵六', avatar: null },
-  { id: 'agent-005', name: '钱七', avatar: null }
-])
+// 智能体名单来自全局智能体配置
+const availableAgents = ref([])
+
+watch(() => props.modelValue, async (val) => {
+  if (val) availableAgents.value = await agentApi.list()
+})
 
 // 计算属性
 const availableTypes = computed(() => {

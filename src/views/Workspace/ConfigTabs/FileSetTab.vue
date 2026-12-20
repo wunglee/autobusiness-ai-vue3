@@ -229,38 +229,38 @@ const handleUrlRightSelection = (selection) => {
 
 // 文件操作方法
 const addFilesToWorkspace = () => {
-  fileLeftSelection.value.forEach(item => {
-    if (!props.form.selectedFileSets.find(selected => selected.id === item.id)) {
-      props.form.selectedFileSets.push(item)
-    }
-  })
+  const toAdd = fileLeftSelection.value.filter(
+      item => !props.form.selectedFileSets.find(selected => selected.id === item.id)
+  )
   fileLeftSelection.value = []
-  emit('update:form', props.form)
+  emit('update:form', { ...props.form, selectedFileSets: [...props.form.selectedFileSets, ...toAdd] })
 }
 
 const removeFilesFromWorkspace = () => {
   const selectedIds = fileRightSelection.value.map(item => item.id)
-  props.form.selectedFileSets = props.form.selectedFileSets.filter(item => !selectedIds.includes(item.id))
   fileRightSelection.value = []
-  emit('update:form', props.form)
+  emit('update:form', {
+    ...props.form,
+    selectedFileSets: props.form.selectedFileSets.filter(item => !selectedIds.includes(item.id))
+  })
 }
 
 // 网址操作方法
 const addUrlsToWorkspace = () => {
-  urlLeftSelection.value.forEach(item => {
-    if (!props.form.selectedFileSets.find(selected => selected.id === item.id)) {
-      props.form.selectedFileSets.push(item)
-    }
-  })
+  const toAdd = urlLeftSelection.value.filter(
+      item => !props.form.selectedFileSets.find(selected => selected.id === item.id)
+  )
   urlLeftSelection.value = []
-  emit('update:form', props.form)
+  emit('update:form', { ...props.form, selectedFileSets: [...props.form.selectedFileSets, ...toAdd] })
 }
 
 const removeUrlsFromWorkspace = () => {
   const selectedIds = urlRightSelection.value.map(item => item.id)
-  props.form.selectedFileSets = props.form.selectedFileSets.filter(item => !selectedIds.includes(item.id))
   urlRightSelection.value = []
-  emit('update:form', props.form)
+  emit('update:form', {
+    ...props.form,
+    selectedFileSets: props.form.selectedFileSets.filter(item => !selectedIds.includes(item.id))
+  })
 }
 </script>
 

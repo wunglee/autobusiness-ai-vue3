@@ -55,6 +55,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Setting } from '@element-plus/icons-vue'
 import TypeList from './TypeList.vue'
 import TypeEditor from './TypeEditor.vue'
+import { taskTypeApi } from '@/api'
 
 // Props
 const props = defineProps({
@@ -81,189 +82,8 @@ watch(visible, (val) => {
   emit('update:modelValue', val)
 })
 
-// 任务类型数据
-const taskTypes = ref([
-  {
-    id: '1',
-    name: '需求任务',
-    icon: '📋',
-    description: '用于管理和跟踪产品需求的任务类型，包含需求分析、评估和验收等环节。',
-    color: '#409eff',
-    isSystemType: false,
-    isActive: true,
-
-    // 自定义属性
-    attributes: [
-      {
-        key: 'priority',
-        label: '优先级',
-        type: 'select',
-        required: true,
-        order: 1,
-        config: {
-          options: [
-            { label: '高', value: 'high', color: '#f56c6c' },
-            { label: '中', value: 'medium', color: '#e6a23c' },
-            { label: '低', value: 'low', color: '#67c23a' }
-          ]
-        },
-        default: 'medium'
-      },
-      {
-        key: 'source',
-        label: '需求来源',
-        type: 'text',
-        required: false,
-        order: 2,
-        placeholder: '请输入需求来源',
-        validation: { maxLength: 100 }
-      },
-      {
-        key: 'acceptance',
-        label: '验收标准',
-        type: 'textarea',
-        required: true,
-        order: 3,
-        placeholder: '请详细描述验收标准',
-        validation: { maxLength: 500 }
-      }
-    ],
-
-    // 状态定义
-    statuses: [
-      { key: 'pending', label: '待分析', color: '#909399', order: 1, type: 'initial', position: { x: 50, y: 50 } },
-      { key: 'analyzing', label: '分析中', color: '#e6a23c', order: 2, type: 'normal', position: { x: 200, y: 50 } },
-      { key: 'designing', label: '设计中', color: '#409eff', order: 3, type: 'normal', position: { x: 350, y: 50 } },
-      { key: 'reviewing', label: '待评审', color: '#f56c6c', order: 4, type: 'normal', position: { x: 500, y: 50 } },
-      { key: 'completed', label: '已完成', color: '#67c23a', order: 5, type: 'final', position: { x: 300, y: 150 } }
-    ],
-
-    // 状态转换规则
-    transitions: [
-      {
-        id: 't1',
-        name: '开始分析',
-        fromStatus: 'pending',
-        toStatus: 'analyzing',
-        conditions: [],
-        actions: []
-      },
-      {
-        id: 't2',
-        name: '进入设计',
-        fromStatus: 'analyzing',
-        toStatus: 'designing',
-        conditions: [
-          { field: 'acceptance', operator: 'not_empty', value: '', valueType: 'static' }
-        ],
-        actions: []
-      },
-      {
-        id: 't3',
-        name: '提交评审',
-        fromStatus: 'designing',
-        toStatus: 'reviewing',
-        conditions: [],
-        actions: []
-      },
-      {
-        id: 't4',
-        name: '评审通过',
-        fromStatus: 'reviewing',
-        toStatus: 'completed',
-        conditions: [],
-        actions: [
-          { type: 'setAttribute', params: { field: 'progress', value: 100 } }
-        ]
-      }
-    ],
-
-    // 合法的子任务类型
-    allowedChildTypes: ['design', 'development'],
-
-    createdAt: new Date('2024-01-01'),
-    updatedAt: new Date()
-  },
-  {
-    id: '2',
-    name: '设计任务',
-    icon: '🎨',
-    description: 'UI/UX设计任务，包含原型设计、视觉设计等环节。',
-    color: '#67c23a',
-    isSystemType: false,
-    isActive: true,
-
-    attributes: [
-      {
-        key: 'design_type',
-        label: '设计类型',
-        type: 'radio',
-        required: true,
-        order: 1,
-        config: {
-          options: [
-            { label: 'UI设计', value: 'ui' },
-            { label: 'UX设计', value: 'ux' },
-            { label: '原型设计', value: 'prototype' }
-          ]
-        }
-      },
-      {
-        key: 'tools',
-        label: '设计工具',
-        type: 'multiselect',
-        required: false,
-        order: 2,
-        config: {
-          options: [
-            { label: 'Figma', value: 'figma' },
-            { label: 'Sketch', value: 'sketch' },
-            { label: 'Adobe XD', value: 'xd' },
-            { label: 'Photoshop', value: 'ps' }
-          ]
-        }
-      }
-    ],
-
-    statuses: [
-      { key: 'draft', label: '草稿', color: '#909399', order: 1, type: 'initial', position: { x: 50, y: 50 } },
-      { key: 'designing', label: '设计中', color: '#409eff', order: 2, type: 'normal', position: { x: 200, y: 50 } },
-      { key: 'review', label: '待审核', color: '#e6a23c', order: 3, type: 'normal', position: { x: 350, y: 50 } },
-      { key: 'approved', label: '已通过', color: '#67c23a', order: 4, type: 'final', position: { x: 200, y: 150 } }
-    ],
-
-    transitions: [
-      {
-        id: 't5',
-        name: '开始设计',
-        fromStatus: 'draft',
-        toStatus: 'designing',
-        conditions: [],
-        actions: []
-      },
-      {
-        id: 't6',
-        name: '提交审核',
-        fromStatus: 'designing',
-        toStatus: 'review',
-        conditions: [],
-        actions: []
-      },
-      {
-        id: 't7',
-        name: '审核通过',
-        fromStatus: 'review',
-        toStatus: 'approved',
-        conditions: [],
-        actions: []
-      }
-    ],
-
-    allowedChildTypes: [],
-    createdAt: new Date('2024-01-02'),
-    updatedAt: new Date()
-  }
-])
+// 任务类型数据(打开弹窗时从 api 加载为本地草稿,「保存全部」时整体提交)
+const taskTypes = ref([])
 
 // 计算当前选中的任务类型
 const currentType = computed(() => {
@@ -271,8 +91,9 @@ const currentType = computed(() => {
 })
 
 // 方法
-const loadTaskTypes = () => {
-  // 模拟加载数据
+const loadTaskTypes = async () => {
+  // 深拷贝为本地草稿,弹窗内的增删改在「保存全部」时才持久化
+  taskTypes.value = JSON.parse(JSON.stringify(await taskTypeApi.list()))
   if (taskTypes.value.length > 0 && !currentTypeId.value) {
     currentTypeId.value = taskTypes.value[0].id
   }
@@ -389,9 +210,8 @@ const handleSaveAll = async () => {
   saving.value = true
 
   try {
-    // 模拟保存延迟
-    await new Promise(resolve => setTimeout(resolve, 1000))
-
+    // 整体持久化草稿,并通知父组件刷新
+    await taskTypeApi.saveAll(taskTypes.value)
     emit('save', taskTypes.value)
     ElMessage.success('所有配置已保存')
     onClose()

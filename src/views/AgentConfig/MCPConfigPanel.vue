@@ -30,7 +30,7 @@
               />
             </td>
             <td>{{ item.name }}</td>
-            <td>{{ item.desc }}</td>
+            <td>{{ item.description }}</td>
             <td class="enable-cell">
               <el-icon v-if="item.enabled" class="check-icon" color="#67c23a">
                 <Check />
@@ -101,7 +101,7 @@
               />
             </td>
             <td>{{ item.name }}</td>
-            <td>{{ item.desc }}</td>
+            <td>{{ item.description }}</td>
             <td class="enable-cell">
               <el-icon
                   v-if="item.enabled"
@@ -134,7 +134,7 @@
       <div v-if="currentMcp" class="mcp-detail">
         <el-descriptions :column="1" border>
           <el-descriptions-item label="名称">{{ currentMcp.name }}</el-descriptions-item>
-          <el-descriptions-item label="描述">{{ currentMcp.desc }}</el-descriptions-item>
+          <el-descriptions-item label="描述">{{ currentMcp.description }}</el-descriptions-item>
           <el-descriptions-item label="版本">{{ currentMcp.version || '1.0.0' }}</el-descriptions-item>
           <el-descriptions-item label="启用状态">
             <el-tag :type="currentMcp.enabled ? 'success' : 'info'">
@@ -154,7 +154,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   Check,
@@ -162,19 +162,27 @@ import {
   ArrowRight,
   ArrowLeft
 } from '@element-plus/icons-vue'
+import { agentApi, mcpApi } from '@/api'
 
-// 模拟左右表格数据
-const leftList = ref([
-  { id: 1, name: 'FileProcessor', desc: '文件处理工具', enabled: true, version: '1.2.0', features: '文件读取、格式转换' },
-  { id: 2, name: 'DataAnalyzer', desc: '数据分析工具', enabled: false, version: '2.0.1', features: '统计分析、图表生成' },
-  { id: 3, name: 'WebScraper', desc: '网页抓取工具', enabled: true, version: '1.5.3', features: '网页解析、数据抓取' },
-  { id: 4, name: 'ImageProcessor', desc: '图像处理工具', enabled: false, version: '3.0.0', features: '图像压缩、格式转换' },
-])
+const props = defineProps({
+  agent: {
+    type: Object,
+    default: null
+  }
+})
 
-const rightList = ref([
-  { id: 5, name: 'TextParser', desc: '文本解析工具', enabled: true, version: '1.1.0', features: '文本分析、关键词提取' },
-  { id: 6, name: 'DatabaseConnector', desc: '数据库连接器', enabled: false, version: '2.2.0', features: '数据库操作、SQL执行' },
-])
+// 左侧 = 全部 MCP 服务中未绑定的;右侧 = 当前智能体已绑定的
+const leftList = ref([])
+const rightList = ref([])
+
+async function loadData() {
+  const all = await mcpApi.listServices()
+  const boundIds = props.agent?.mcpServiceIds || []
+  leftList.value = all.filter(s => !boundIds.includes(s.id))
+  rightList.value = all.filter(s => boundIds.includes(s.id))
+}
+
+watch(() => props.agent?.id, loadData, { immediate: true })
 
 // 选择状态
 const leftSelection = ref([])
@@ -203,24 +211,26 @@ function toggleAllLeft() {
 }
 
 
-function moveToRight() {
-  const selectedItems = leftList.value.filter(item => leftSelection.value.includes(item.id))
-  selectedItems.forEach(item => {
-    rightList.value.push(item)
-  })
-  leftList.value = leftList.value.filter(item => !leftSelection.value.includes(item.id))
+async function moveToRight() {
+  if (!props.agent) return
+  const count = leftSelection.value.length
+  const boundIds = rightList.value.map(item => item.id)
+  await agentApi.bindMcp(props.agent.id, [...boundIds, ...leftSelection.value])
   leftSelection.value = []
-  ElMessage.success(`已添加 ${selectedItems.length} 个工具`)
+  await loadData()
+  ElMessage.success(`已添加 ${count} 个工具`)
 }
 
-function moveToLeft() {
-  const selectedItems = rightList.value.filter(item => rightSelection.value.includes(item.id))
-  selectedItems.forEach(item => {
-    leftList.value.push(item)
-  })
-  rightList.value = rightList.value.filter(item => !rightSelection.value.includes(item.id))
+async function moveToLeft() {
+  if (!props.agent) return
+  const count = rightSelection.value.length
+  const boundIds = rightList.value
+      .map(item => item.id)
+      .filter(id => !rightSelection.value.includes(id))
+  await agentApi.bindMcp(props.agent.id, boundIds)
   rightSelection.value = []
-  ElMessage.success(`已移除 ${selectedItems.length} 个工具`)
+  await loadData()
+  ElMessage.success(`已移除 ${count} 个工具`)
 }
 
 

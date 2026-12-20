@@ -221,14 +221,10 @@ const iconList = ref([
   '🎧', '🎵', '🎶', '🎸', '🎹', '🎺', '🎻', '🎲', '🎯', '🎳'
 ])
 
-// 可用的子任务类型（模拟数据）
-const availableChildTypes = ref([
-  { id: '1', name: '需求任务', icon: '📋' },
-  { id: '2', name: '设计任务', icon: '🎨' },
-  { id: '3', name: '开发任务', icon: '💻' },
-  { id: '4', name: '测试任务', icon: '🧪' },
-  { id: '5', name: '部署任务', icon: '🚀' }
-])
+// 可用的子任务类型 = 全部类型(排除自身),由父组件从 api 加载后传入
+const availableChildTypes = computed(() =>
+    props.allTypes.filter(t => t.id !== props.type?.id)
+)
 
 // 方法
 const handleChange = () => {

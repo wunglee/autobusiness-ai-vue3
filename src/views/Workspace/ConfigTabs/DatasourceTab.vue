@@ -127,21 +127,21 @@ const handleDatasourceRightSelection = (selection) => {
 
 // 添加到工作区方法
 const addDatasourceToWorkspace = () => {
-  datasourceLeftSelection.value.forEach(item => {
-    if (!props.form.selectedDatasources.find(selected => selected.id === item.id)) {
-      props.form.selectedDatasources.push(item)
-    }
-  })
+  const toAdd = datasourceLeftSelection.value.filter(
+      item => !props.form.selectedDatasources.find(selected => selected.id === item.id)
+  )
   datasourceLeftSelection.value = []
-  emit('update:form', props.form)
+  emit('update:form', { ...props.form, selectedDatasources: [...props.form.selectedDatasources, ...toAdd] })
 }
 
 // 从工作区移除方法
 const removeDatasourceFromWorkspace = () => {
   const selectedIds = datasourceRightSelection.value.map(item => item.id)
-  props.form.selectedDatasources = props.form.selectedDatasources.filter(item => !selectedIds.includes(item.id))
   datasourceRightSelection.value = []
-  emit('update:form', props.form)
+  emit('update:form', {
+    ...props.form,
+    selectedDatasources: props.form.selectedDatasources.filter(item => !selectedIds.includes(item.id))
+  })
 }
 </script>
 

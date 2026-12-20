@@ -95,7 +95,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Calendar,
@@ -105,6 +105,7 @@ import {
 
 // 导入 useResizePanel hook
 import { useResizePanel } from '@/components/useResizePanel'
+import { taskApi, taskTypeApi } from '@/api'
 
 // 组件导入
 import TaskTypeConfig from './TaskConfig/TaskTypeConfig.vue'
@@ -112,6 +113,14 @@ import TaskList from './TaskBoard/TaskList.vue'
 import TaskDetail from './TaskBoard/TaskDetail.vue'
 import TaskCreateDialog from './TaskBoard/TaskCreateDialog.vue'
 import TaskEditDialog from './TaskBoard/TaskEditDialog.vue'
+
+// Props:任务归属工作区
+const props = defineProps({
+  workspaceId: {
+    type: [String, Number],
+    required: true
+  }
+})
 
 // 响应式数据
 const loading = ref(false)
@@ -187,164 +196,12 @@ const findTaskById = (taskList, id) => {
   return null
 }
 
-// 生成示例数据
-const generateSampleData = () => {
-  // 示例任务类型
-  taskTypes.value = [
-    {
-      id: '1',
-      name: '需求任务',
-      icon: '📋',
-      description: '产品需求管理',
-      color: '#409eff',
-      statuses: [
-        { key: 'todo', label: '待办', color: '#909399' },
-        { key: 'analysis', label: '需求分析', color: '#409eff' },
-        { key: 'review', label: '评审中', color: '#e6a23c' },
-        { key: 'approved', label: '已通过', color: '#67c23a' },
-        { key: 'rejected', label: '已拒绝', color: '#f56c6c' }
-      ],
-      allowedChildTypes: ['2', '3']
-    },
-    {
-      id: '2',
-      name: '设计任务',
-      icon: '🎨',
-      description: 'UI/UX设计任务',
-      color: '#67c23a',
-      statuses: [
-        { key: 'draft', label: '草稿', color: '#909399' },
-        { key: 'designing', label: '设计中', color: '#409eff' },
-        { key: 'review', label: '待审核', color: '#e6a23c' },
-        { key: 'approved', label: '已通过', color: '#67c23a' }
-      ],
-      allowedChildTypes: []
-    },
-    {
-      id: '3',
-      name: '开发任务',
-      icon: '💻',
-      description: '软件开发任务',
-      color: '#606266',
-      statuses: [
-        { key: 'todo', label: '待开发', color: '#909399' },
-        { key: 'coding', label: '开发中', color: '#409eff' },
-        { key: 'testing', label: '测试中', color: '#e6a23c' },
-        { key: 'done', label: '已完成', color: '#67c23a' }
-      ],
-      allowedChildTypes: []
-    }
-  ]
-
-  // 示例任务数据
-  tasks.value = [
-    {
-      id: '1',
-      title: '用户管理系统',
-      typeId: '1',
-      parentId: null,
-      status: 'analysis',
-      assignee: 'agent-001',
-      progress: 25,
-      budget: 50000,
-      remainingBudget: 37500,
-      description: '构建完整的用户管理系统，包含注册、登录、权限管理等功能',
-      attributes: {
-        priority: 'high',
-        deadline: '2024-03-01'
-      },
-      level: 0,
-      path: '1',
-      hasChildren: true,
-      createdAt: new Date('2024-01-15'),
-      updatedAt: new Date()
-    },
-    {
-      id: '2',
-      title: '用户注册功能',
-      typeId: '1',
-      parentId: '1',
-      status: 'approved',
-      assignee: 'agent-002',
-      progress: 80,
-      budget: 15000,
-      remainingBudget: 3000,
-      description: '实现用户注册功能，包含邮箱验证、手机验证等',
-      attributes: {},
-      level: 1,
-      path: '1.2',
-      hasChildren: true,
-      createdAt: new Date('2024-01-16'),
-      updatedAt: new Date()
-    },
-    {
-      id: '3',
-      title: '注册页面设计',
-      typeId: '2',
-      parentId: '2',
-      status: 'approved',
-      assignee: 'agent-003',
-      progress: 100,
-      budget: 5000,
-      remainingBudget: 0,
-      description: '设计用户注册页面的UI界面',
-      attributes: {
-        design_type: 'ui'
-      },
-      level: 2,
-      path: '1.2.3',
-      hasChildren: false,
-      createdAt: new Date('2024-01-17'),
-      updatedAt: new Date()
-    },
-    {
-      id: '4',
-      title: '注册功能开发',
-      typeId: '3',
-      parentId: '2',
-      status: 'coding',
-      assignee: 'agent-004',
-      progress: 60,
-      budget: 8000,
-      remainingBudget: 3200,
-      description: '实现注册功能的后端API和前端交互',
-      attributes: {},
-      level: 2,
-      path: '1.2.4',
-      hasChildren: false,
-      createdAt: new Date('2024-01-18'),
-      updatedAt: new Date()
-    },
-    {
-      id: '5',
-      title: '用户登录功能',
-      typeId: '1',
-      parentId: '1',
-      status: 'todo',
-      assignee: 'agent-005',
-      progress: 0,
-      budget: 12000,
-      remainingBudget: 12000,
-      description: '实现用户登录功能，支持多种登录方式',
-      attributes: {},
-      level: 1,
-      path: '1.5',
-      hasChildren: false,
-      createdAt: new Date('2024-01-19'),
-      updatedAt: new Date()
-    }
-  ]
-}
-
 // 方法
 const loadTasks = async () => {
   loading.value = true
   try {
-    // 模拟加载延迟
-    await new Promise(resolve => setTimeout(resolve, 500))
-
-    // 生成示例数据
-    generateSampleData()
+    taskTypes.value = await taskTypeApi.list()
+    tasks.value = await taskApi.listByWorkspace(props.workspaceId)
 
     // 默认选中第一个任务
     if (tasks.value.length > 0 && !selectedTaskId.value) {
@@ -387,80 +244,38 @@ const handleDeleteTask = async (task) => {
         { type: 'warning' }
     )
 
-    // 删除任务及其子任务
-    const deleteTaskAndChildren = (taskId) => {
-      const childTasks = tasks.value.filter(t => t.parentId === taskId)
-      childTasks.forEach(child => deleteTaskAndChildren(child.id))
-
-      const index = tasks.value.findIndex(t => t.id === taskId)
-      if (index > -1) {
-        tasks.value.splice(index, 1)
-      }
-    }
-
-    deleteTaskAndChildren(task.id)
+    // 递归删除子任务的规则在 taskApi.remove
+    await taskApi.remove(task.id)
 
     // 如果删除的是当前选中的任务，清空选中状态
     if (selectedTaskId.value === task.id) {
       selectedTaskId.value = null
     }
 
+    await loadTasks()
     ElMessage.success('任务已删除')
   } catch {
     // 用户取消删除
   }
 }
 
-const handleUpdateTask = (updatedTask) => {
-  const index = tasks.value.findIndex(t => t.id === updatedTask.id)
-  if (index > -1) {
-    tasks.value[index] = { ...updatedTask, updatedAt: new Date() }
-    ElMessage.success('任务已更新')
-  }
+const handleUpdateTask = async (updatedTask) => {
+  await taskApi.update(updatedTask.id, updatedTask)
+  await loadTasks()
+  ElMessage.success('任务已更新')
 }
 
-const handleStatusChange = (task, newStatus) => {
-  const updatedTask = {
-    ...task,
-    status: newStatus,
-    updatedAt: new Date()
-  }
-
-  // 如果状态变为完成，设置进度为100%
-  const taskType = taskTypes.value.find(type => type.id === task.typeId)
-  const statusConfig = taskType?.statuses.find(s => s.key === newStatus)
-  if (statusConfig && (statusConfig.label.includes('完成') || statusConfig.label.includes('通过'))) {
-    updatedTask.progress = 100
-  }
-
-  handleUpdateTask(updatedTask)
+const handleStatusChange = async (task, newStatus) => {
+  // 终态进度置 100% 的规则在 taskApi.changeStatus
+  await taskApi.changeStatus(task.id, newStatus)
+  await loadTasks()
 }
 
-const handleTaskCreated = (newTask) => {
-  // 生成新ID
-  newTask.id = Date.now().toString()
-  newTask.createdAt = new Date()
-  newTask.updatedAt = new Date()
-
-  // 设置层级信息
-  if (newTask.parentId) {
-    const parent = findTaskById(tasks.value, newTask.parentId)
-    if (parent) {
-      newTask.level = parent.level + 1
-      newTask.path = `${parent.path}.${newTask.id}`
-
-      // 更新父任务的hasChildren状态
-      parent.hasChildren = true
-    }
-  } else {
-    newTask.level = 0
-    newTask.path = newTask.id
-  }
-
-  newTask.hasChildren = false
-
-  tasks.value.push(newTask)
-  selectedTaskId.value = newTask.id
+const handleTaskCreated = async (newTask) => {
+  // 树形字段(level/path/hasChildren)由 taskApi.create 计算
+  const created = await taskApi.create({ ...newTask, workspaceId: Number(props.workspaceId) || props.workspaceId })
+  await loadTasks()
+  selectedTaskId.value = created.id
 
   ElMessage.success('任务创建成功')
 }
@@ -474,13 +289,18 @@ const openTaskTypeConfig = () => {
   showTaskTypeConfig.value = true
 }
 
-const handleTaskTypesSaved = (types) => {
-  taskTypes.value = types
+const handleTaskTypesSaved = async (types) => {
+  // 类型配置已在弹窗内持久化,这里只刷新展示
+  await loadTasks()
   ElMessage.success(`已保存 ${types.length} 个任务类型配置`)
 }
 
 // 生命周期
-onMounted(() => {
+onMounted(loadTasks)
+
+// 切换工作区时重新加载该工作区的任务
+watch(() => props.workspaceId, () => {
+  selectedTaskId.value = null
   loadTasks()
 })
 </script>

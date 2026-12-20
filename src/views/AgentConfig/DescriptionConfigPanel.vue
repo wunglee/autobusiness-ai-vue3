@@ -38,6 +38,9 @@ watch(() => props.agent, (newAgent) => {
   form.value.name = newAgent?.name ?? ''
   form.value.message = newAgent?.message ?? ''
 })
+
+// 暴露表单给父组件,保存时由 AgentConfigTabs 取出提交
+defineExpose({ form })
 </script>
 
 <style scoped>

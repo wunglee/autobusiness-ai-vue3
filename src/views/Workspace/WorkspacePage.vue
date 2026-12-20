@@ -24,7 +24,7 @@
           type="border-card"
       >
         <el-tab-pane label="任务看板" name="taskBoard">
-          <TaskBoard />
+          <TaskBoard :workspace-id="route.params.id" />
         </el-tab-pane>
         <el-tab-pane label="文件管理" name="fileManager">
           <FileManager
@@ -59,6 +59,7 @@
     <!-- 智能体团队群聊面板 -->
     <AgentTeamChat
         v-if="showAgentTeamChat"
+        :workspace-id="route.params.id"
         @minimize="handleMinimizeAgentTeam"
         @close="handleCloseAgentTeam"
     />
@@ -83,6 +84,7 @@ import FileManager from '@/views/Workspace/FileManager.vue'
 import TaskBoard from '@/views/Workspace/TaskBoard.vue'
 import AgentTeamChat from '@/views/Workspace/AgentTeamChat.vue'
 import WorkspaceConfigDialog from './WorkspaceConfigDialog.vue'
+import { workspaceApi } from '@/api'
 
 const router = useRouter()
 const route = useRoute()
@@ -103,40 +105,12 @@ watch(() => route.params.id, (newId) => {
   if (newId) loadWorkspace(newId)
 })
 
-function loadWorkspace(id) {
-  // 模拟数据：实际项目中应根据 id 从 store / API 获取
-  const wsId = Number(id) || id
-  const allWorkspaces = [
-    { id: 1, name: '私域项目', icon: '🔒', description: '私有文件和个人开发项目', type: 'private' },
-    { id: 2, name: '醒客智能体', icon: '🤖', description: '醒客自主智能体前端开发', type: 'private' },
-    { id: 3, name: '数据分析平台', icon: '📊', description: '团队数据分析平台', type: 'public' },
-    { id: 4, name: 'API 文档管理', icon: '📖', description: 'API 文档管理', type: 'public' },
-    { id: 5, name: '旧版后台系统', icon: '📦', description: '旧版管理后台', type: 'public' }
-  ]
-  currentWorkspace.value = allWorkspaces.find(w => w.id === wsId) || {
-    id: wsId, name: '工作空间', icon: '📁', description: ''
+async function loadWorkspace(id) {
+  const ws = await workspaceApi.get(id)
+  currentWorkspace.value = ws || {
+    id, name: '工作空间', icon: '📁', description: ''
   }
-  loadFiles(wsId)
-}
-
-function loadFiles(workspaceId) {
-  // 模拟文件数据（与原 WorkspacePage 一致）
-  currentFiles.value = [
-    {
-      id: 'doc1', name: 'Documents', type: 'folder',
-      children: [
-        { id: 'doc1-1', name: 'README.md', type: 'file', content: '# 项目说明\n\n这是一个项目的说明文档。' },
-        { id: 'doc1-2', name: 'notes.txt', type: 'file', content: '一些笔记内容...' }
-      ]
-    },
-    {
-      id: 'src1', name: 'Source', type: 'folder',
-      children: [
-        { id: 'src1-1', name: 'main.js', type: 'file', content: '// 主入口文件\nconsole.log("hello")' },
-        { id: 'src1-2', name: 'utils.js', type: 'file', content: '// 工具函数\nexport function add(a, b) { return a + b }' }
-      ]
-    }
-  ]
+  currentFiles.value = ws?.files || []
 }
 
 // ======= 导航 =======
@@ -149,9 +123,9 @@ function handleEditWorkspace() {
   showConfigDialog.value = true
 }
 
-function saveWorkspace(formData) {
+async function saveWorkspace(formData) {
   if (currentWorkspace.value) {
-    Object.assign(currentWorkspace.value, {
+    await workspaceApi.update(currentWorkspace.value.id, {
       name: formData.name,
       description: formData.description
     })
@@ -160,48 +134,41 @@ function saveWorkspace(formData) {
   showConfigDialog.value = false
 }
 
-// ======= 文件操作 =======
-function handleCreateFile(fileName) {
-  currentFiles.value.push({ id: Date.now().toString(), name: fileName, type: 'file', content: '' })
+// ======= 文件操作(树操作逻辑在 workspaceApi,这里只更新展示) =======
+async function handleCreateFile(fileName) {
+  const files = await workspaceApi.addFile(currentWorkspace.value.id, fileName)
+  if (files) currentFiles.value = files
   ElMessage.success('文件创建成功')
 }
 
-function handleCreateFolder(folderName) {
-  currentFiles.value.push({ id: Date.now().toString(), name: folderName, type: 'folder', children: [] })
+async function handleCreateFolder(folderName) {
+  const files = await workspaceApi.addFolder(currentWorkspace.value.id, folderName)
+  if (files) currentFiles.value = files
   ElMessage.success('文件夹创建成功')
 }
 
-function handleRenameFile({ newName, ...file }) {
-  const rename = (items) => {
-    for (let item of items) {
-      if (item.id === file.id) { item.name = newName; return true }
-      if (item.children && rename(item.children)) return true
-    }
-    return false
+async function handleRenameFile({ newName, ...file }) {
+  const files = await workspaceApi.renameFile(currentWorkspace.value.id, file.id, newName)
+  if (files) {
+    currentFiles.value = files
+    ElMessage.success('重命名成功')
   }
-  if (rename(currentFiles.value)) ElMessage.success('重命名成功')
 }
 
-function handleDeleteFile(file) {
-  const del = (items) => {
-    for (let i = 0; i < items.length; i++) {
-      if (items[i].id === file.id) { items.splice(i, 1); return true }
-      if (items[i].children && del(items[i].children)) return true
-    }
-    return false
+async function handleDeleteFile(file) {
+  const files = await workspaceApi.deleteFile(currentWorkspace.value.id, file.id)
+  if (files) {
+    currentFiles.value = files
+    ElMessage.success('删除成功')
   }
-  if (del(currentFiles.value)) ElMessage.success('删除成功')
 }
 
-function handleSaveContent({ fileId, content }) {
-  const save = (items) => {
-    for (let item of items) {
-      if (item.id === fileId) { item.content = content; return true }
-      if (item.children && save(item.children)) return true
-    }
-    return false
+async function handleSaveContent({ fileId, content }) {
+  const files = await workspaceApi.saveFileContent(currentWorkspace.value.id, fileId, content)
+  if (files) {
+    currentFiles.value = files
+    ElMessage.success('文件已保存')
   }
-  if (save(currentFiles.value)) ElMessage.success('文件已保存')
 }
 
 // ======= 智能体团队 =======

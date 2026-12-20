@@ -344,6 +344,7 @@ import {
   Check,
   Lock
 } from '@element-plus/icons-vue'
+import { triggerApi } from '@/api'
 
 // 响应式数据
 const searchQuery = ref('')
@@ -356,56 +357,12 @@ const saving = ref(false)
 // 表单引用
 const instanceForm = ref(null)
 
-// 触发器实例数据
-const triggerInstances = ref([
-  {
-    id: 1,
-    name: '高优先级任务检查',
-    description: '检查任务优先级和进度，当高优先级任务完成度达标时自动转换',
-    category: 'condition',
-    enabled: true,
-    system: false,
-    usageCount: 15,
-    lastTriggered: new Date('2024-06-06'),
-    successRate: 92,
-    createdAt: new Date('2024-03-01'),
-    parameters: {
-      checkInterval: '60',
-      priority: 'high'
-    },
-    parametersList: [
-      { key: 'checkInterval', value: '60', type: 'number' },
-      { key: 'priority', value: 'high', type: 'text' }
-    ],
-    conditions: [
-      { attribute: 'priority', operator: '等于', value: 'high' },
-      { attribute: 'progress', operator: '大于', value: '80' }
-    ]
-  },
-  {
-    id: 2,
-    name: '截止日期预警',
-    description: '监控任务截止日期，在临近时自动触发预警转换',
-    category: 'time',
-    enabled: false,
-    system: false,
-    usageCount: 3,
-    lastTriggered: new Date('2024-05-20'),
-    successRate: 100,
-    createdAt: new Date('2024-04-01'),
-    parameters: {
-      warningDays: '3',
-      checkTime: '08:00'
-    },
-    parametersList: [
-      { key: 'warningDays', value: '3', type: 'number' },
-      { key: 'checkTime', value: '08:00', type: 'text' }
-    ],
-    conditions: [
-      { attribute: 'due_date', operator: '小于', value: 'today+3days' }
-    ]
-  }
-])
+// 触发器实例数据(从 api 加载)
+const triggerInstances = ref([])
+
+async function loadInstances() {
+  triggerInstances.value = await triggerApi.list()
+}
 
 // 当前编辑的触发器实例
 const currentInstance = ref({
@@ -480,7 +437,7 @@ const getCategoryColor = (category) => {
 
 const formatDate = (date) => {
   if (!date) return '从未'
-  return date.toLocaleDateString('zh-CN')
+  return new Date(date).toLocaleDateString('zh-CN')
 }
 
 const getParameterLabel = (key) => {
@@ -510,7 +467,8 @@ const clearFilters = () => {
   categoryFilter.value = ''
 }
 
-const toggleInstanceStatus = (instance) => {
+const toggleInstanceStatus = async (instance) => {
+  await triggerApi.update(instance.id, { enabled: instance.enabled })
   ElMessage.success(`触发器实例已${instance.enabled ? '启用' : '禁用'}`)
 }
 
@@ -543,34 +501,19 @@ const editInstance = (instance) => {
   showCreateDialog.value = true
 }
 
-const duplicateInstance = (instance) => {
-  const duplicated = JSON.parse(JSON.stringify(instance))
-  duplicated.id = Date.now()
-  duplicated.name = instance.name + ' - 副本'
-  duplicated.system = false
-  duplicated.usageCount = 0
-  duplicated.lastTriggered = null
-  duplicated.successRate = 0
-  duplicated.createdAt = new Date()
-
-  triggerInstances.value.push(duplicated)
+const duplicateInstance = async (instance) => {
+  await triggerApi.copy(instance.id)
+  await loadInstances()
   ElMessage.success('触发器实例复制成功')
 }
 
-const testInstance = (instance) => {
+const testInstance = async (instance) => {
   ElMessage.info(`正在测试触发器实例 "${instance.name}"...`)
-  // 这里可以添加实际的测试逻辑
-  setTimeout(() => {
-    ElMessage.success('触发器实例测试成功')
-  }, 2000)
+  await triggerApi.test(instance.id)
+  ElMessage.success('触发器实例测试成功')
 }
 
 const deleteInstance = async (instance) => {
-  if (instance.usageCount > 0) {
-    ElMessage.warning('该触发器实例正在被使用，无法删除')
-    return
-  }
-
   try {
     await ElMessageBox.confirm(
         `确定要删除触发器实例"${instance.name}"吗？此操作不可恢复。`,
@@ -578,10 +521,15 @@ const deleteInstance = async (instance) => {
         { type: 'warning' }
     )
 
-    triggerInstances.value = triggerInstances.value.filter(t => t.id !== instance.id)
+    // 「使用中禁止删除」的规则在 api 层
+    await triggerApi.remove(instance.id)
+    await loadInstances()
     ElMessage.success('触发器实例删除成功')
-  } catch {
-    // 用户取消删除
+  } catch (error) {
+    if (error?.message === 'TRIGGER_IN_USE') {
+      ElMessage.warning('该触发器实例正在被使用，无法删除')
+    }
+    // 其余为用户取消删除
   }
 }
 
@@ -637,27 +585,14 @@ const saveInstance = async () => {
     })
     currentInstance.value.parameters = parameters
 
-    // 模拟保存延迟
-    await new Promise(resolve => setTimeout(resolve, 1000))
-
     if (editMode.value) {
-      const index = triggerInstances.value.findIndex(t => t.id === currentInstance.value.id)
-      if (index !== -1) {
-        triggerInstances.value[index] = { ...currentInstance.value }
-      }
+      await triggerApi.update(currentInstance.value.id, { ...currentInstance.value })
       ElMessage.success('触发器实例更新成功')
     } else {
-      const newInstance = {
-        ...currentInstance.value,
-        id: Date.now(),
-        usageCount: 0,
-        lastTriggered: null,
-        successRate: 0,
-        createdAt: new Date()
-      }
-      triggerInstances.value.push(newInstance)
+      await triggerApi.create({ ...currentInstance.value })
       ElMessage.success('触发器实例创建成功')
     }
+    await loadInstances()
 
     showCreateDialog.value = false
     editMode.value = false
@@ -670,9 +605,7 @@ const saveInstance = async () => {
 }
 
 // 生命周期
-onMounted(() => {
-  // 初始化逻辑
-})
+onMounted(loadInstances)
 </script>
 
 <style scoped>

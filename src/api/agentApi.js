@@ -1,0 +1,54 @@
+import { createCrud } from './crud.js'
+import { COLLECTIONS } from '@/storage/driver.js'
+
+const agents = createCrud(COLLECTIONS.AGENTS, { stringId: true })
+const categories = createCrud(COLLECTIONS.AGENT_CATEGORIES)
+
+export const agentApi = {
+  list: agents.list,
+  get: agents.get,
+
+  async create({ name, categoryId }) {
+    return agents.create({
+      id: `agent-${Date.now()}`,
+      name,
+      categoryId,
+      description: '',
+      message: '',
+      avatar: null,
+      tools: [],
+      mcpServiceIds: []
+    })
+  },
+
+  update: agents.update,
+  remove: agents.remove,
+
+  /** 绑定/解绑 MCP 服务:serviceIds 为该智能体已选服务 id 全集 */
+  async bindMcp(agentId, serviceIds) {
+    return agents.update(agentId, { mcpServiceIds: serviceIds })
+  },
+
+  // ---- 分类 ----
+
+  listCategories: categories.list,
+
+  async createCategory(name) {
+    return categories.create({ name })
+  },
+
+  async renameCategory(id, name) {
+    return categories.update(id, { name })
+  },
+
+  /** 删除分类:级联删除该分类下的全部智能体 */
+  async removeCategory(id) {
+    const list = await agents.list()
+    for (const agent of list) {
+      if (agent.categoryId === id) {
+        await agents.remove(agent.id)
+      }
+    }
+    await categories.remove(id)
+  }
+}

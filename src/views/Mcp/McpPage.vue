@@ -195,6 +195,7 @@ import {
   Refresh,
   Download
 } from '@element-plus/icons-vue'
+import { mcpApi } from '@/api'
 
 // 响应式数据
 const mcpServers = ref([])
@@ -226,86 +227,16 @@ onMounted(() => {
   resetServiceConfig()
 })
 
-const loadMcpServers = () => {
-  mcpServers.value = [
-    {
-      id: 1,
-      name: '服务器1',
-      url: 'http://localhost:8080',
-      description: 'MCP服务器1'
-    },
-    {
-      id: 2,
-      name: '服务器2',
-      url: 'http://localhost:8081',
-      description: 'MCP服务器2'
-    }
-  ]
+const loadMcpServers = async () => {
+  mcpServers.value = await mcpApi.listServers()
 
   if (mcpServers.value.length > 0) {
     selectServer(mcpServers.value[0])
   }
 }
 
-const loadMcpServices = () => {
-  mcpServices.value = [
-    {
-      id: 1,
-      name: 'MCP服务1',
-      enabled: true,
-      command: 'mcp-service-1',
-      args: '--port 3001',
-      env: 'NODE_ENV=production'
-    },
-    {
-      id: 2,
-      name: 'MCP服务2',
-      enabled: true,
-      command: 'mcp-service-2',
-      args: '--port 3002',
-      env: 'NODE_ENV=production'
-    },
-    {
-      id: 3,
-      name: 'MCP服务3',
-      enabled: false,
-      command: 'mcp-service-3',
-      args: '--port 3003',
-      env: 'NODE_ENV=development'
-    },
-    {
-      id: 4,
-      name: 'MCP服务4',
-      enabled: false,
-      command: 'mcp-service-4',
-      args: '--port 3004',
-      env: 'NODE_ENV=development'
-    },
-    {
-      id: 5,
-      name: 'MCP服务5',
-      enabled: false,
-      command: 'mcp-service-5',
-      args: '--port 3005',
-      env: 'NODE_ENV=development'
-    },
-    {
-      id: 6,
-      name: 'MCP服务6',
-      enabled: true,
-      command: 'mcp-service-6',
-      args: '--port 3006',
-      env: 'NODE_ENV=production'
-    },
-    {
-      id: 7,
-      name: 'MCP服务7',
-      enabled: true,
-      command: 'mcp-service-7',
-      args: '--port 3007',
-      env: 'NODE_ENV=production'
-    }
-  ]
+const loadMcpServices = async () => {
+  mcpServices.value = await mcpApi.listServices()
 }
 
 const loadLogs = () => {
@@ -326,13 +257,13 @@ const loadLogs = () => {
       id: 3,
       time: '2024-01-15 10:30:27',
       level: 'warn',
-      message: '服务 MCP服务3 配置不完整'
+      message: '服务 WebScraper 配置不完整'
     },
     {
       id: 4,
       time: '2024-01-15 10:30:28',
       level: 'error',
-      message: '服务 MCP服务5 启动失败'
+      message: '服务 ImageProcessor 启动失败'
     }
   ]
 }
@@ -364,29 +295,21 @@ const handleServerCommand = (command, server) => {
   }
 }
 
-const saveServer = () => {
+const saveServer = async () => {
   if (!serverForm.name.trim() || !serverForm.url.trim()) {
     ElMessage.warning('请填写服务器名称和地址')
     return
   }
 
   if (editingServer.value) {
-    // 编辑
-    const index = mcpServers.value.findIndex(s => s.id === editingServer.value.id)
-    if (index > -1) {
-      mcpServers.value[index] = { ...serverForm, id: editingServer.value.id }
-    }
+    await mcpApi.updateServer(editingServer.value.id, { ...serverForm })
     ElMessage.success('服务器更新成功')
   } else {
-    // 新增
-    const newServer = {
-      ...serverForm,
-      id: Date.now()
-    }
-    mcpServers.value.push(newServer)
+    await mcpApi.createServer({ ...serverForm })
     ElMessage.success('服务器添加成功')
   }
 
+  await loadMcpServers()
   showServerDialog.value = false
 }
 
@@ -398,26 +321,26 @@ const deleteServer = async (server) => {
         { type: 'warning' }
     )
 
-    const index = mcpServers.value.findIndex(s => s.id === server.id)
-    if (index > -1) {
-      mcpServers.value.splice(index, 1)
-      if (selectedServer.value?.id === server.id) {
-        selectedServer.value = mcpServers.value[0] || null
-      }
-      ElMessage.success('服务器删除成功')
+    await mcpApi.removeServer(server.id)
+    await loadMcpServers()
+    if (selectedServer.value?.id === server.id) {
+      selectedServer.value = mcpServers.value[0] || null
     }
+    ElMessage.success('服务器删除成功')
   } catch {
     // 用户取消
   }
 }
 
-const refreshServices = () => {
+const refreshServices = async () => {
+  await loadMcpServices()
   ElMessage.success('服务列表已刷新')
   addLog('info', '刷新MCP服务列表')
 }
 
-const toggleService = (service) => {
-  const action = service.enabled ? '启用' : '禁用'
+const toggleService = async (service) => {
+  // el-switch 已翻转 enabled,这里持久化
+  await mcpApi.toggleService(service.id, service.enabled)
   if(service.enabled){
     ElMessage.success('MCP客户端启动中...')
     addLog('info', 'MCP客户端启动成功')
@@ -437,35 +360,36 @@ const configureService = (service) => {
   })
 }
 
-const saveServiceConfig = () => {
+const saveServiceConfig = async () => {
   if (!serviceConfig.name.trim()) {
     ElMessage.warning('请填写服务名称')
     return
   }
   if (selectedService.value) {
     // 编辑服务
-    Object.assign(selectedService.value, {
+    await mcpApi.updateService(selectedService.value.id, {
       command: serviceConfig.command,
       args: serviceConfig.args,
       env: serviceConfig.env
     })
     ElMessage.success('服务配置已保存')
     addLog('info', `${selectedService.value.name} 配置已更新`)
+    await loadMcpServices()
+    selectedService.value = mcpServices.value.find(s => s.id === selectedService.value.id) || null
   } else {
     // 新建服务
-    const newService = {
-      id: Date.now(),
+    const newService = await mcpApi.createService({
       name: serviceConfig.name,
       command: serviceConfig.command,
       args: serviceConfig.args,
-      env: serviceConfig.env,
-      enabled: false
-    }
-    mcpServices.value.push(newService)
+      env: serviceConfig.env
+    })
     ElMessage.success('服务已添加')
     addLog('info', `${serviceConfig.name} 服务已添加`)
+    await loadMcpServices()
     // 新增后自动选中
-    configureService(newService)
+    const created = mcpServices.value.find(s => s.id === newService.id)
+    if (created) configureService(created)
   }
 }
 

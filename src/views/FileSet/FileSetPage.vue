@@ -194,6 +194,7 @@ import {
   View
 } from '@element-plus/icons-vue'
 import { useListFilter } from '@/components/useListFilter'
+import { filesetApi } from '@/api'
 
 // 响应式数据
 const activeTab = ref('files')
@@ -235,89 +236,12 @@ onMounted(() => {
 })
 
 // 文件相关方法
-const loadFileList = () => {
-  fileList.value = [
-    {
-      id: 1,
-      name: 'project-doc.pdf',
-      path: '/uploads/docs/project-doc.pdf',
-      size: '2.5MB',
-      type: 'PDF',
-      createTime: '2024-01-15 10:30'
-    },
-    {
-      id: 2,
-      name: 'data-sample.xlsx',
-      path: '/uploads/data/data-sample.xlsx',
-      size: '1.2MB',
-      type: 'Excel',
-      createTime: '2024-01-14 15:45'
-    },
-    {
-      id: 3,
-      name: 'image-gallery.zip',
-      path: '/uploads/images/image-gallery.zip',
-      size: '15.8MB',
-      type: 'ZIP',
-      createTime: '2024-01-13 09:20'
-    },
-    {
-      id: 4,
-      name: 'user-manual.docx',
-      path: '/uploads/docs/user-manual.docx',
-      size: '800KB',
-      type: 'Word',
-      createTime: '2024-01-12 14:30'
-    },
-    {
-      id: 5,
-      name: 'presentation.pptx',
-      path: '/uploads/docs/presentation.pptx',
-      size: '5.2MB',
-      type: 'PPT',
-      createTime: '2024-01-11 16:20'
-    }
-  ]
+const loadFileList = async () => {
+  fileList.value = await filesetApi.listFiles()
 }
 
-const loadUrlList = () => {
-  urlList.value = [
-    {
-      id: 1,
-      name: 'OpenAI API文档',
-      url: 'https://platform.openai.com/docs',
-      description: 'OpenAI官方API文档',
-      createTime: '2024-01-15 10:30'
-    },
-    {
-      id: 2,
-      name: 'Vue.js官方文档',
-      url: 'https://vuejs.org/guide/',
-      description: 'Vue.js框架官方使用指南',
-      createTime: '2024-01-14 15:45'
-    },
-    {
-      id: 3,
-      name: 'Element Plus组件库',
-      url: 'https://element-plus.org/',
-      description: 'Element Plus UI组件库文档',
-      createTime: '2024-01-13 09:20'
-    },
-    {
-      id: 4,
-      name: 'GitHub仓库',
-      url: 'https://github.com/example/project',
-      description: '项目代码仓库',
-      createTime: '2024-01-12 11:15'
-    },
-    {
-      id: 5,
-      name: '技术博客',
-      url: 'https://blog.example.com',
-      description: '团队技术博客分享',
-      createTime: '2024-01-11 09:30'
-    }
-  ]
+const loadUrlList = async () => {
+  urlList.value = await filesetApi.listUrls()
 }
 
 const handleFileSelectionChange = (selection) => {
@@ -332,19 +256,13 @@ const uploadFiles = () => {
   fileInput.value.click()
 }
 
-const handleFileUpload = (event) => {
+const handleFileUpload = async (event) => {
   const files = Array.from(event.target.files)
-  files.forEach(file => {
-    const newFile = {
-      id: Date.now() + Math.random(),
-      name: file.name,
-      path: `/uploads/${file.name}`,
-      size: formatFileSize(file.size),
-      type: getFileType(file.name),
-      createTime: new Date().toLocaleString('zh-CN')
-    }
-    fileList.value.push(newFile)
-  })
+  // 类型推断与路径生成在 filesetApi.upload;大小格式化是展示逻辑
+  for (const file of files) {
+    await filesetApi.upload(file.name, formatFileSize(file.size))
+  }
+  await loadFileList()
   ElMessage.success(`成功上传 ${files.length} 个文件`)
   event.target.value = ''
 }
@@ -355,27 +273,6 @@ const formatFileSize = (bytes) => {
   const sizes = ['B', 'KB', 'MB', 'GB']
   const i = Math.floor(Math.log(bytes) / Math.log(k))
   return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i]
-}
-
-const getFileType = (filename) => {
-  const ext = filename.split('.').pop().toLowerCase()
-  const typeMap = {
-    pdf: 'PDF',
-    doc: 'Word',
-    docx: 'Word',
-    xls: 'Excel',
-    xlsx: 'Excel',
-    ppt: 'PPT',
-    pptx: 'PPT',
-    txt: 'Text',
-    zip: 'ZIP',
-    rar: 'RAR',
-    jpg: 'Image',
-    jpeg: 'Image',
-    png: 'Image',
-    gif: 'Image'
-  }
-  return typeMap[ext] || 'Other'
 }
 
 const downloadFile = (file) => {
@@ -389,11 +286,9 @@ const deleteFile = async (file) => {
         '确认删除',
         { type: 'warning' }
     )
-    const index = fileList.value.findIndex(f => f.id === file.id)
-    if (index > -1) {
-      fileList.value.splice(index, 1)
-      ElMessage.success('文件删除成功')
-    }
+    await filesetApi.removeFile(file.id)
+    await loadFileList()
+    ElMessage.success('文件删除成功')
   } catch {}
 }
 
@@ -404,9 +299,9 @@ const deleteSelectedFiles = async () => {
         '批量删除',
         { type: 'warning' }
     )
-    const selectedIds = selectedFiles.value.map(f => f.id)
-    fileList.value = fileList.value.filter(f => !selectedIds.includes(f.id))
+    await filesetApi.removeFiles(selectedFiles.value.map(f => f.id))
     selectedFiles.value = []
+    await loadFileList()
     ElMessage.success('批量删除成功')
   } catch {}
 }
@@ -424,30 +319,19 @@ const editUrl = (url) => {
   showUrlDialog.value = true
 }
 
-const saveUrl = () => {
+const saveUrl = async () => {
   if (!urlForm.value.name.trim() || !urlForm.value.url.trim()) {
     ElMessage.warning('请填写名称和网址')
     return
   }
   if (editingUrl.value) {
-    const index = urlList.value.findIndex(u => u.id === editingUrl.value.id)
-    if (index > -1) {
-      urlList.value[index] = {
-        ...urlForm.value,
-        id: editingUrl.value.id,
-        createTime: editingUrl.value.createTime
-      }
-      ElMessage.success('网址更新成功')
-    }
+    await filesetApi.updateUrl(editingUrl.value.id, { ...urlForm.value })
+    ElMessage.success('网址更新成功')
   } else {
-    const newUrl = {
-      ...urlForm.value,
-      id: Date.now(),
-      createTime: new Date().toLocaleString('zh-CN')
-    }
-    urlList.value.push(newUrl)
+    await filesetApi.createUrl({ ...urlForm.value })
     ElMessage.success('网址添加成功')
   }
+  await loadUrlList()
   showUrlDialog.value = false
 }
 
@@ -462,11 +346,9 @@ const deleteUrl = async (url) => {
         '确认删除',
         { type: 'warning' }
     )
-    const index = urlList.value.findIndex(u => u.id === url.id)
-    if (index > -1) {
-      urlList.value.splice(index, 1)
-      ElMessage.success('网址删除成功')
-    }
+    await filesetApi.removeUrl(url.id)
+    await loadUrlList()
+    ElMessage.success('网址删除成功')
   } catch {}
 }
 
@@ -477,9 +359,9 @@ const deleteSelectedUrls = async () => {
         '批量删除',
         { type: 'warning' }
     )
-    const selectedIds = selectedUrls.value.map(u => u.id)
-    urlList.value = urlList.value.filter(u => !selectedIds.includes(u.id))
+    await filesetApi.removeUrls(selectedUrls.value.map(u => u.id))
     selectedUrls.value = []
+    await loadUrlList()
     ElMessage.success('批量删除成功')
   } catch {}
 }

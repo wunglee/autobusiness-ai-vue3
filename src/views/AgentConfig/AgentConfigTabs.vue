@@ -9,11 +9,11 @@
       >{{ tab }}</span>
     </div>
     <div class="tab-content">
-      <DescriptionConfigPanel v-if="currentTab === '描述'" :agent="agent" />
+      <DescriptionConfigPanel v-if="currentTab === '描述'" ref="descPanel" :agent="agent" />
       <MCPConfigPanel v-if="currentTab === 'MCP'" :agent="agent" />
     </div>
     <div class="tab-actions">
-      <button class="submit-btn" @click="$emit('save')">保存</button>
+      <button class="submit-btn" @click="handleSave">保存</button>
     </div>
   </div>
 </template>
@@ -23,9 +23,16 @@ import DescriptionConfigPanel from './DescriptionConfigPanel.vue'
 import MCPConfigPanel from './MCPConfigPanel.vue'
 
 const props = defineProps(['agent', 'tab'])
+const emit = defineEmits(['tabChange', 'save'])
 const currentTab = ref(props.tab)
+const descPanel = ref(null)
 
 watch(() => props.tab, val => { currentTab.value = val })
+
+function handleSave() {
+  // 描述面板的表单数据一并提交;MCP 绑定已实时保存
+  emit('save', descPanel.value?.form ?? null)
+}
 
 const tabs = ['描述', 'MCP']
 </script>

@@ -55,6 +55,7 @@ import SummaryTab from './ConfigTabs/SummaryTab.vue'
 import FileSetTab from './ConfigTabs/FileSetTab.vue'
 import DatasourceTab from './ConfigTabs/DatasourceTab.vue'
 import AgentTab from './ConfigTabs/AgentTab.vue'
+import { agentApi, datasourceApi, filesetApi } from '@/api'
 
 const props = defineProps({
   modelValue: Boolean,
@@ -80,29 +81,28 @@ const form = reactive({
   selectedAgents: [],
 })
 
-// 全局资源数据
-const globalFileSets = ref([
-  { id: 1, name: 'project-docs.pdf', type: '文档', size: '2.5MB', path: '/files/project-docs.pdf' },
-  { id: 2, name: 'data-sample.xlsx', type: '表格', size: '1.2MB', path: '/files/data-sample.xlsx' },
-  { id: 3, name: '用户手册.docx', type: '文档', size: '800KB', path: '/files/user-manual.docx' },
-  { id: 4, name: 'API文档', type: '网址', size: '-', url: 'https://api.example.com/docs' },
-  { id: 5, name: '技术博客', type: '网址', size: '-', url: 'https://blog.example.com' }
-])
+// 全局资源数据(来自各资源管理页的同一份数据)
+const globalFileSets = ref([])
+const globalDatasources = ref([])
+const globalAgents = ref([])
 
-const globalDatasources = ref([
-  { id: 1, name: '用户数据库', type: 'MySQL', status: 'connected', host: 'localhost', port: 3306 },
-  { id: 2, name: '产品数据库', type: 'PostgreSQL', status: 'disconnected', host: '192.168.1.100', port: 5432 },
-  { id: 3, name: 'Redis缓存', type: 'Redis', status: 'connected', host: 'redis.example.com', port: 6379 },
-  { id: 4, name: '分析数据库', type: 'MongoDB', status: 'connected', host: 'mongo.example.com', port: 27017 }
-])
-
-const globalAgents = ref([
-  { id: 1, name: '编程助手', category: '开发工具', description: '专业的编程和代码优化助手' },
-  { id: 2, name: '数据分析师', category: '数据分析', description: '数据处理和分析专家' },
-  { id: 3, name: '文档编写员', category: '文档工具', description: '专业的文档编写和格式化助手' },
-  { id: 4, name: '项目经理', category: '管理工具', description: '项目规划和管理助手' },
-  { id: 5, name: '测试工程师', category: '测试工具', description: '自动化测试和质量保证助手' }
-])
+// 弹窗打开时加载全局资源
+watch(() => props.modelValue, async (v) => {
+  if (!v) return
+  const [fileList, urlList, datasources, agents] = await Promise.all([
+    filesetApi.listFiles(),
+    filesetApi.listUrls(),
+    datasourceApi.list(),
+    agentApi.list()
+  ])
+  // 文件集 = 文件 + 网址,带上类型/大小等展示字段
+  globalFileSets.value = [
+    ...fileList.map(f => ({ id: `file-${f.id}`, name: f.name, type: f.type, size: f.size, path: f.path })),
+    ...urlList.map(u => ({ id: `url-${u.id}`, name: u.name, type: '网址', size: '-', url: u.url }))
+  ]
+  globalDatasources.value = datasources
+  globalAgents.value = agents
+})
 
 // 更新方法
 const updateForm = (newForm) => {

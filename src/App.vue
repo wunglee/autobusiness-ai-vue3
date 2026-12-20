@@ -5,7 +5,7 @@
 </template>
 
 <script setup>
-// App.vue - 醒客自主智能体应用主程序
+// App.vue - 醒客自主智能体应用
 </script>
 
 <style>

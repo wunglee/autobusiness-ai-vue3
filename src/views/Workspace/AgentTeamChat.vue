@@ -553,20 +553,21 @@ const saveAgentSelection = () => {
   ElMessage.success('智能体配置已保存')
 }
 
-// 发送消息(持久化与模拟回复在 chatApi)
+// 发送消息(持久化与模拟回复在 chatApi;回复不 await,后台逐条到达)
 const sendMessage = async () => {
   const content = extractMessageContent()
   if (!content.text.trim() && content.mentions.length === 0) return
 
-  const userMessage = await chatApi.sendMessage(
-      props.workspaceId,
-      { text: content.text, mentions: content.mentions },
-      (reply) => {
-        messages.value.push(reply)
-        scrollToBottom()
-      }
-  )
+  const userMessage = await chatApi.sendMessage(props.workspaceId, {
+    text: content.text,
+    mentions: content.mentions
+  })
   messages.value.push(userMessage)
+
+  chatApi.generateReplies(props.workspaceId, content.mentions, (reply) => {
+    messages.value.push(reply)
+    scrollToBottom()
+  })
 
   // 清空输入框(textContent 等效清空所有子节点,避免 innerHTML)
   messageInput.value.textContent = ''

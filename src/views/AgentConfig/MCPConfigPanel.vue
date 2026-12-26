@@ -176,8 +176,17 @@ const leftList = ref([])
 const rightList = ref([])
 
 async function loadData() {
-  const all = await mcpApi.listServices()
-  const boundIds = props.agent?.mcpServiceIds || []
+  if (!props.agent) {
+    leftList.value = await mcpApi.listServices()
+    rightList.value = []
+    return
+  }
+  // 重新读取智能体而不是用 props 快照 —— bindMcp 落库后 props.agent 是陈旧数据
+  const [all, freshAgent] = await Promise.all([
+    mcpApi.listServices(),
+    agentApi.get(props.agent.id)
+  ])
+  const boundIds = freshAgent?.mcpServiceIds || []
   leftList.value = all.filter(s => !boundIds.includes(s.id))
   rightList.value = all.filter(s => boundIds.includes(s.id))
 }
@@ -207,6 +216,15 @@ function toggleAllLeft() {
     leftSelection.value = []
   } else {
     leftSelection.value = leftList.value.map(item => item.id)
+  }
+}
+
+// 右侧表头全选(此前模板绑定了未定义的方法,点击无效)
+function toggleAllRight() {
+  if (isAllRightSelected.value) {
+    rightSelection.value = []
+  } else {
+    rightSelection.value = rightList.value.map(item => item.id)
   }
 }
 

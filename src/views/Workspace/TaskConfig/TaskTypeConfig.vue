@@ -103,52 +103,20 @@ const handleSelectType = (typeId) => {
   currentTypeId.value = typeId
 }
 
-// 创建新任务类型
+// 创建新任务类型(草稿由 api 层生成,id 不落页面)
 const handleCreateType = () => {
-  const newType = {
-    id: Date.now().toString(),
-    name: '新任务类型',
-    icon: '📝',
-    description: '',
-    color: '#409eff',
-    isSystemType: false,
-    isActive: true,
-    attributes: [],
-    statuses: [
-      { key: 'todo', label: '待办', color: '#909399', order: 1, type: 'initial', position: { x: 50, y: 50 } },
-      { key: 'done', label: '完成', color: '#67c23a', order: 2, type: 'final', position: { x: 200, y: 50 } }
-    ],
-    transitions: [
-      {
-        id: `t_${Date.now()}`,
-        name: '完成任务',
-        fromStatus: 'todo',
-        toStatus: 'done',
-        conditions: [],
-        actions: []
-      }
-    ],
-    allowedChildTypes: [],
-    createdAt: new Date(),
-    updatedAt: new Date()
-  }
+  const newType = taskTypeApi.createDraft()
 
   taskTypes.value.push(newType)
   currentTypeId.value = newType.id
   ElMessage.success('新任务类型已创建')
 }
 
-// 复制任务类型
+// 复制任务类型(同上,草稿语义)
 const handleDuplicateType = (typeId) => {
   const originalType = taskTypes.value.find(type => type.id === typeId)
   if (originalType) {
-    const duplicatedType = {
-      ...JSON.parse(JSON.stringify(originalType)),
-      id: Date.now().toString(),
-      name: `${originalType.name} (副本)`,
-      createdAt: new Date(),
-      updatedAt: new Date()
-    }
+    const duplicatedType = taskTypeApi.copyDraft(originalType)
 
     taskTypes.value.push(duplicatedType)
     currentTypeId.value = duplicatedType.id

@@ -12,6 +12,50 @@ export const taskTypeApi = {
   /** 整体保存(配置弹窗编辑后一次性提交) */
   saveAll: taskTypes.saveAll,
 
+  /**
+   * 新建类型的「草稿」(不落库):配置弹窗的草稿编辑语义。
+   * id 生成属于业务层职责 —— 页面不再自己造 id。
+   */
+  createDraft(name = '新任务类型') {
+    return {
+      id: `draft-${crypto.randomUUID()}`,
+      name,
+      icon: '📝',
+      description: '',
+      color: '#409eff',
+      isSystemType: false,
+      isActive: true,
+      attributes: [],
+      statuses: [
+        { key: 'todo', label: '待办', color: '#909399', order: 1, type: 'initial', position: { x: 50, y: 50 } },
+        { key: 'done', label: '完成', color: '#67c23a', order: 2, type: 'final', position: { x: 200, y: 50 } }
+      ],
+      transitions: [
+        {
+          id: `t_${crypto.randomUUID()}`,
+          name: '完成任务',
+          fromStatus: 'todo',
+          toStatus: 'done',
+          conditions: [],
+          actions: []
+        }
+      ],
+      allowedChildTypes: [],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    }
+  },
+
+  /** 复制类型为「草稿」(不落库) */
+  copyDraft(sourceType) {
+    const copy = JSON.parse(JSON.stringify(sourceType))
+    copy.id = `draft-${crypto.randomUUID()}`
+    copy.name = `${sourceType.name} (副本)`
+    copy.createdAt = new Date().toISOString()
+    copy.updatedAt = new Date().toISOString()
+    return copy
+  },
+
   /** 新建类型:默认模板(待办/已完成 两状态) */
   async create(name) {
     const all = await taskTypes.list()
@@ -82,9 +126,8 @@ export const triggerApi = {
     await triggers.remove(id)
   },
 
-  /** 测试触发器(模拟) */
+  /** 测试触发器(模拟;延迟由 storage driver 承担) */
   async test(id) {
-    await new Promise(resolve => setTimeout(resolve, 1000))
     return { success: true }
   }
 }

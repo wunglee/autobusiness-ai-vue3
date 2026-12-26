@@ -85,7 +85,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, toRef } from 'vue'
 import { ArrowRight, ArrowLeft, Search } from '@element-plus/icons-vue'
 import { useListFilter } from '@/components/useListFilter'
 
@@ -106,8 +106,10 @@ const emit = defineEmits(['update:form'])
 const { searchKeyword, createFilteredList } = useListFilter()
 
 // 创建过滤后的全局数据源列表
+// 用 toRef 保持对 props 的响应:父组件异步加载完成后左表才会刷新
+// (此前 ref(props.globalDatasources) 快照了初始空数组,左表永远为空)
 const filteredGlobalDatasources = createFilteredList(
-    ref(props.globalDatasources),
+    toRef(props, 'globalDatasources'),
     props.form.selectedDatasources,
     ['name', 'type']
 )

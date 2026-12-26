@@ -47,10 +47,13 @@ export const llmApi = {
     return llms.create({ ...rest, name: `${source.name} (副本)`, status: 'untested' })
   },
 
-  /** 测试连接(模拟):可针对未保存的表单快照;id 存在则回写状态 */
-  async testConnection(id, form) {
-    await new Promise(resolve => setTimeout(resolve, 1500))
-    const success = Math.random() > 0.2
+  /**
+   * 测试连接(模拟):可针对未保存的表单快照;id 存在则回写状态。
+   * 随机源可注入(可测试性设计):测试传固定值,页面用默认 Math.random。
+   * 模拟延迟由 storage driver 承担,业务层不重复。
+   */
+  async testConnection(id, form, rng = Math.random) {
+    const success = rng() > 0.2
     if (id) {
       await llms.update(id, { status: success ? 'tested' : 'failed' })
     }

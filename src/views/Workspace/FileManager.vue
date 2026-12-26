@@ -207,6 +207,19 @@ const handleNodeClick = (data) => {
   }
 }
 
+// 上传/下载:原型阶段为占位实现(模板按钮引用的方法此前未定义,点击会抛错)
+const uploadFile = () => {
+  ElMessage.info('原型暂不支持真实上传，请使用「新建文件」')
+}
+
+const downloadFiles = () => {
+  if (currentFile.value) {
+    ElMessage.success(`开始下载: ${currentFile.value.name}`)
+  } else {
+    ElMessage.warning('请先打开一个文件')
+  }
+}
+
 const openFile = (file) => {
   // 检查文件是否已经打开
   const existingFile = openedFiles.value.find(f => f.id === file.id)

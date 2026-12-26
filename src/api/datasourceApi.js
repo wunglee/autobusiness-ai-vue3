@@ -34,11 +34,10 @@ export const datasourceApi = {
 
   /**
    * 测试连接(模拟):可针对未保存的表单快照测试;
-   * 若 id 存在则回写状态
+   * 若 id 存在则回写状态。随机源可注入,模拟延迟由 storage driver 承担。
    */
-  async testConnection(id, form) {
-    await new Promise(resolve => setTimeout(resolve, 1200))
-    const success = Math.random() > 0.3
+  async testConnection(id, form, rng = Math.random) {
+    const success = rng() > 0.3
     if (id) {
       await datasources.update(id, { status: success ? 'tested' : 'failed' })
     }

@@ -2,13 +2,14 @@ import { describe, test, expect, beforeEach, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { mount } from '@vue/test-utils'
 import { useFloatingWindow } from '@/components/useFloatingWindow'
+import type { FloatingWindow } from '@/components/useFloatingWindow'
 
 /**
  * useFloatingWindow 依赖 onUnmounted(组件生命周期),用最小宿主组件承载;
  * 视口取 jsdom 默认 1024x768。
  */
 function mountWindow(options = {}) {
-  let api
+  let api!: FloatingWindow
   const Host = defineComponent({
     setup() {
       api = useFloatingWindow({
@@ -22,7 +23,7 @@ function mountWindow(options = {}) {
   return { wrapper, api }
 }
 
-const move = (x, y) => document.dispatchEvent(new MouseEvent('mousemove', { clientX: x, clientY: y }))
+const move = (x: number, y = 0) => document.dispatchEvent(new MouseEvent('mousemove', { clientX: x, clientY: y }))
 const up = () => document.dispatchEvent(new MouseEvent('mouseup'))
 
 describe('useFloatingWindow 样式与最大化', () => {

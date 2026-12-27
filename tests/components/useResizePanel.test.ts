@@ -9,7 +9,7 @@ import { useResizePanel } from '@/components/useResizePanel'
 function mountHarness(options = {}) {
   const widthRef = ref(300)
   const onChange = vi.fn()
-  let api
+  let api!: ReturnType<typeof useResizePanel>
   const Host = defineComponent({
     setup() {
       api = useResizePanel({ widthRef, onChange, ...options })
@@ -20,7 +20,7 @@ function mountHarness(options = {}) {
   return { wrapper, widthRef, onChange, api }
 }
 
-const move = (x, y = 0) => window.dispatchEvent(new MouseEvent('mousemove', { clientX: x, clientY: y }))
+const move = (x: number, y = 0) => window.dispatchEvent(new MouseEvent('mousemove', { clientX: x, clientY: y }))
 const up = () => window.dispatchEvent(new MouseEvent('mouseup'))
 
 beforeEach(() => {

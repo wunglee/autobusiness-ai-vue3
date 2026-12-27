@@ -6,7 +6,7 @@ const ITEMS = () => [
   { id: 1, name: 'Alpha', role: 'admin' },
   { id: 2, name: 'Beta', role: 'user' },
   { id: 3, name: 'Gamma', role: 'user' }
-]
+] as Array<{ id: number; name: string; role: string }>
 
 describe('useListFilter', () => {
   test('无关键词时返回全部未选中项', () => {
@@ -26,7 +26,9 @@ describe('useListFilter', () => {
   })
 
   test('customFilter 优先生效,可与关键词组合', () => {
-    const { searchKeyword, createFilteredList } = useListFilter()
+    type Item = { id: number; name: string; role: string }
+    const { searchKeyword, createFilteredList } = useListFilter<Item>()
+    // 空数组 selectedItems 会把泛型推断带偏到约束类型,显式标注 Item
     const list = createFilteredList(ref(ITEMS()), [], ['name'], (item) => item.role === 'user')
     expect(list.value.map(i => i.id)).toEqual([2, 3]) // 无关键词,仅自定义过滤
     searchKeyword.value = 'gamma'

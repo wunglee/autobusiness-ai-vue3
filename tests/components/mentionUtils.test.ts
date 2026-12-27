@@ -69,8 +69,8 @@ describe('createMentionButton / insertMention', () => {
     // 第一个按钮存活,第二个按钮插入成功
     const buttons = input.querySelectorAll('.agent-mention-button')
     expect(buttons).toHaveLength(2)
-    expect(buttons[0].dataset.agentId).toBe('agent-001')
-    expect(buttons[1].dataset.agentId).toBe('agent-002')
+    expect((buttons[0] as HTMLElement).dataset.agentId).toBe('agent-001')
+    expect((buttons[1] as HTMLElement).dataset.agentId).toBe('agent-002')
     // 文本节点的前后被保留(空格叠加与原实现一致)
     expect(input.textContent).toContain('请')
     expect(input.textContent).toContain('看看')

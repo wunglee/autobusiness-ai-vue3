@@ -22,6 +22,6 @@ describe('useTaskDrag 拖拽共享状态', () => {
     const a = useTaskDrag()
     const b = useTaskDrag()
     a.startDrag({ id: 't2' }, 'doing')
-    expect(b.dragData.value.sourceStatus).toBe('doing')
+    expect(b.dragData.value?.sourceStatus).toBe('doing')
   })
 })

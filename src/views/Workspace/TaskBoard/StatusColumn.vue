@@ -101,7 +101,7 @@ const props = defineProps({
 })
 
 // Emits
-const emit = defineEmits(['task-click', 'task-drop', 'status-change', 'add-task'])
+const emit = defineEmits(['task-click', 'task-drop', 'add-task'])
 
 // 响应式数据
 const isDragOver = ref(false)
@@ -136,9 +136,8 @@ const handleDrop = (event) => {
   // 如果状态没有变化，不做处理
   if (sourceStatus === props.status.key) return
 
-  // 触发状态变更
+  // 触发状态变更(只发 task-drop;status-change 由上层从 task-drop 派生,避免一次 drop 双重处理)
   emit('task-drop', task, props.status.key)
-  emit('status-change', task, props.status.key)
 
   endDrag()
 }

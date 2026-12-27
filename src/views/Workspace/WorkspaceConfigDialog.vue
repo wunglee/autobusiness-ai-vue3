@@ -125,21 +125,20 @@ const onConfirm = () => {
     return
   }
 
-  visible.value = false
+  // 弹窗不自行关闭:由父组件在持久化成功后关闭,失败时表单不丢
   emit('confirm', JSON.parse(JSON.stringify(form)))
 }
 
 // 初始化表单数据
 watch(() => props.value, (newValue) => {
-  if (newValue) {
-    Object.assign(form, {
-      name: newValue.name || '',
-      description: newValue.description || '',
-      selectedFileSets: newValue.selectedFileSets || [],
-      selectedDatasources: newValue.selectedDatasources || [],
-      selectedAgents: newValue.selectedAgents || []
-    })
-  }
+  // value 为 null(创建模式)时也要重置,否则残留上一次编辑的内容
+  Object.assign(form, {
+    name: newValue?.name || '',
+    description: newValue?.description || '',
+    selectedFileSets: newValue?.selectedFileSets || [],
+    selectedDatasources: newValue?.selectedDatasources || [],
+    selectedAgents: newValue?.selectedAgents || []
+  })
 }, { immediate: true })
 </script>
 

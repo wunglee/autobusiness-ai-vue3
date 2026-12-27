@@ -49,30 +49,40 @@ describe('createMentionButton / insertMention', () => {
     expect(btn.contentEditable).toBe('false')
     expect(btn.dataset.agentId).toBe('agent-001')
 
-    const icon = btn.querySelector('.agent-icon-button')
+    const icon = btn.querySelector('.agent-icon-button') as HTMLElement
     icon.click()
     expect(onTools).toHaveBeenCalledWith(agent, icon, expect.anything())
   })
 
-  test('insertMention 替换 @关键字 为按钮,保留前后文', () => {
+  test('insertMention 只替换文本节点内的 @关键字,已有提及按钮不受影响(多 @ 场景)', () => {
     const input = document.createElement('div')
-    input.contentEditable = 'true'
-    input.textContent = '请 @编 看看'
     document.body.appendChild(input)
+    // 已有第一个提及
+    input.appendChild(createMentionButton(agent, vi.fn()))
+    // 光标所在文本节点:' 请 @编 看看',@ 在 index 3
+    const tail = document.createTextNode(' 请 @编 看看')
+    input.appendChild(tail)
 
-    insertMention(input, agent, 2, '编', vi.fn())
+    const second = { id: 'agent-002', name: '数据分析师' }
+    insertMention(tail, second, 3, '编', vi.fn())
 
-    expect(input.querySelector('.agent-mention-button')).toBeTruthy()
-    // 按钮后补一个空格 + 原文本「 看看」自带空格(与原实现行为一致)
-    expect(input.textContent).toBe('请 编程助手📎  看看')
+    // 第一个按钮存活,第二个按钮插入成功
+    const buttons = input.querySelectorAll('.agent-mention-button')
+    expect(buttons).toHaveLength(2)
+    expect(buttons[0].dataset.agentId).toBe('agent-001')
+    expect(buttons[1].dataset.agentId).toBe('agent-002')
+    // 文本节点的前后被保留(空格叠加与原实现一致)
+    expect(input.textContent).toContain('请')
+    expect(input.textContent).toContain('看看')
   })
 
   test('insertMention 处理结尾无后文的情况', () => {
     const input = document.createElement('div')
-    input.textContent = '@编'
     document.body.appendChild(input)
+    const tail = document.createTextNode('@编')
+    input.appendChild(tail)
 
-    insertMention(input, agent, 0, '编', vi.fn())
+    insertMention(tail, agent, 0, '编', vi.fn())
     expect(input.textContent).toBe('编程助手📎 ')
   })
 })

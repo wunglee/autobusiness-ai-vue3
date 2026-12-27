@@ -56,7 +56,7 @@ import { isCancelError } from '@/components/isCancelError.js'
 import { Setting } from '@element-plus/icons-vue'
 import TypeList from './TypeList.vue'
 import TypeEditor from './TypeEditor.vue'
-import { taskTypeApi } from '@/api'
+import { taskTypeApi, taskApi } from '@/api'
 
 // Props
 const props = defineProps({
@@ -125,6 +125,13 @@ const handleDuplicateType = (typeId) => {
   }
 }
 const handleDeleteType = async (typeId) => {
+  // 占用检查:有任务引用该类型时禁止删除,否则这些任务会从看板静默蒸发
+  const inUse = await taskApi.countByType(typeId)
+  if (inUse > 0) {
+    ElMessage.warning(`该类型下还有 ${inUse} 个任务，请先迁移或删除这些任务`)
+    return
+  }
+
   try {
     await ElMessageBox.confirm(
         '确定要删除这个任务类型吗？删除后不可恢复。',

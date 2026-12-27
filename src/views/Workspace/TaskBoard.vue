@@ -232,13 +232,17 @@ const handleCreateTask = (parentTask = null) => {
 const handleCreateChildTask = async (parentTask, payload = null) => {
   // 看板列内快速添加:草稿带标题,直接落库
   if (payload && typeof payload === 'object' && payload.title) {
-    await taskApi.create({
-      ...payload,
-      parentId: parentTask.id,
-      workspaceId: Number(props.workspaceId) || props.workspaceId
-    })
-    await loadTasks()
-    ElMessage.success('任务已创建')
+    try {
+      await taskApi.create({
+        ...payload,
+        parentId: parentTask.id,
+        workspaceId: Number(props.workspaceId) || props.workspaceId
+      })
+      await loadTasks()
+      ElMessage.success('任务已创建')
+    } catch (e) {
+      ElMessage.error('创建失败，请重试')
+    }
     return
   }
   // 其余入口(空态按钮/列头 +/组头添加)走完整对话框
@@ -275,28 +279,46 @@ const handleDeleteTask = async (task) => {
 }
 
 const handleUpdateTask = async (updatedTask) => {
-  await taskApi.update(updatedTask.id, updatedTask)
-  await loadTasks()
-  ElMessage.success('任务已更新')
+  try {
+    await taskApi.update(updatedTask.id, updatedTask)
+    await loadTasks()
+    ElMessage.success('任务已更新')
+  } catch (e) {
+    ElMessage.error('更新失败，请重试')
+  }
 }
 
 const handleStatusChange = async (task, newStatus) => {
-  // 终态进度置 100% 的规则在 taskApi.changeStatus
-  await taskApi.changeStatus(task.id, newStatus)
-  await loadTasks()
+  // 流转规则与终态进度规则都在 taskApi.changeStatus
+  try {
+    await taskApi.changeStatus(task.id, newStatus)
+    await loadTasks()
+  } catch (e) {
+    if (e?.message === 'INVALID_TRANSITION') {
+      ElMessage.warning('该状态流转未被允许，请检查任务类型的状态机配置')
+    } else if (e?.message === 'UNKNOWN_STATUS') {
+      ElMessage.warning('目标状态不存在于该任务类型')
+    } else {
+      ElMessage.error('状态更新失败，请重试')
+    }
+  }
 }
 
 const handleTaskCreated = async (newTask) => {
-  // 树形字段(level/path/hasChildren)由 taskApi.create 计算
-  const created = await taskApi.create({ ...newTask, workspaceId: Number(props.workspaceId) || props.workspaceId })
-  await loadTasks()
-  selectedTaskId.value = created.id
+  try {
+    // 树形字段(level/path/hasChildren)由 taskApi.create 计算
+    const created = await taskApi.create({ ...newTask, workspaceId: Number(props.workspaceId) || props.workspaceId })
+    await loadTasks()
+    selectedTaskId.value = created.id
 
-  ElMessage.success('任务创建成功')
+    ElMessage.success('任务创建成功')
+  } catch (e) {
+    ElMessage.error('创建失败，请重试')
+  }
 }
 
-const handleTaskUpdated = (updatedTask) => {
-  handleUpdateTask(updatedTask)
+const handleTaskUpdated = async (updatedTask) => {
+  await handleUpdateTask(updatedTask)
   editingTask.value = null
 }
 

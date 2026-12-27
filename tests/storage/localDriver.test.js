@@ -4,7 +4,7 @@ import { driver } from '@/storage/index.js'
 import { COLLECTIONS } from '@/storage/driver.js'
 
 /**
- * localDriver 直连真实 localStorage(happy-dom 提供),
+ * localDriver 直连测试环境里的 localStorage(setup.js 为 jsdom 补的桩),
  * 不经过 memoryDriver —— 这是存储层自身的集成测试。
  * 延迟用 fake timers 跳过。
  */

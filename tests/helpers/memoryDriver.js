@@ -35,11 +35,14 @@ export function createMemoryDriverModule() {
     }
   }
 
+  // 与 localDriver 的懒播种对齐:创建即有种子,忘记 __seed() 的用例不会拿到空库
+  seed()
+
   return {
     driver,
     /** 测试辅助:每个用例前清库并重新灌入种子 */
     __seed: seed,
-    /** 测试辅助:直接窥视集合(断言持久化结果用) */
-    __peek: (collection) => store.get(collection) || []
+    /** 测试辅助:直接窥视集合(深拷贝,防止测试意外改写库内容) */
+    __peek: (collection) => JSON.parse(JSON.stringify(store.get(collection) || []))
   }
 }

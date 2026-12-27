@@ -47,16 +47,17 @@ describe('taskApi.create 树形字段计算', () => {
 })
 
 describe('taskApi.changeStatus 状态流转', () => {
-  test('流转到「已完成」终态时进度自动 100%', async () => {
-    // 任务 1 类型 1,当前 analyzing(25%)
+  test('按合法转换流转到终态时进度自动 100%', async () => {
+    // 任务 1 类型 1;类型 1 的规则链: pending→analyzing→designing→reviewing→completed
+    await taskApi.update('1', { status: 'reviewing', progress: 80 })
     const updated = await taskApi.changeStatus('1', 'completed')
     expect(updated.progress).toBe(100)
     expect(updated.status).toBe('completed')
   })
 
-  test('流转到「已通过」终态同样置 100%', async () => {
-    // 任务 3 类型 2,approved 的 label 是「已通过」;先改回非终态
-    await taskApi.update('3', { status: 'designing', progress: 40 })
+  test('终态判定看 type=final,不看名字(类型 2 的 approved)', async () => {
+    // 类型 2 的规则链: draft→designing→review→approved
+    await taskApi.update('3', { status: 'review', progress: 40 })
     const updated = await taskApi.changeStatus('3', 'approved')
     expect(updated.progress).toBe(100)
   })
@@ -66,14 +67,26 @@ describe('taskApi.changeStatus 状态流转', () => {
     expect(updated.progress).toBe(25)
   })
 
+  test('画不出来的转换被拒绝:INVALID_TRANSITION', async () => {
+    // 任务 1 当前 analyzing,无 analyzing→completed 的转换
+    await expect(taskApi.changeStatus('1', 'completed')).rejects.toThrow('INVALID_TRANSITION')
+    // 状态与进度未被改动
+    const task = (await taskApi.listByWorkspace(1)).find(t => t.id === '1')
+    expect(task.status).toBe('analyzing')
+    expect(task.progress).toBe(25)
+  })
+
+  test('终态不能直接作为起点:completed→pending 被拒绝', async () => {
+    await taskApi.update('2', { status: 'completed', progress: 100 })
+    await expect(taskApi.changeStatus('2', 'pending')).rejects.toThrow('INVALID_TRANSITION')
+  })
+
   test('任务不存在返回 null', async () => {
     expect(await taskApi.changeStatus('not-exist', 'completed')).toBeNull()
   })
 
-  test('目标状态不在类型定义中时进度不变', async () => {
-    const updated = await taskApi.changeStatus('1', 'no-such-status')
-    expect(updated.progress).toBe(25)
-    expect(updated.status).toBe('no-such-status')
+  test('目标状态不在类型定义中时抛 UNKNOWN_STATUS', async () => {
+    await expect(taskApi.changeStatus('1', 'no-such-status')).rejects.toThrow('UNKNOWN_STATUS')
   })
 
   test('任务的类型已被删除时也不影响流转', async () => {

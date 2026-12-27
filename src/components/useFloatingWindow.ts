@@ -34,7 +34,12 @@ export interface FloatingWindow {
 export function useFloatingWindow(options: FloatingWindowOptions): FloatingWindow {
   const { minWidth = 400, minHeight = 300, topOffset = 64 } = options
 
-  const position = reactive<WindowRect>({ ...options.initial })
+  const position = reactive<WindowRect>({
+    ...options.initial,
+    // 视口过窄时初始 x 可能为负(拖不回来),钳到 0
+    x: Math.max(0, options.initial.x),
+    y: Math.max(topOffset, options.initial.y)
+  })
   const savedPosition = reactive<WindowRect>({ x: 0, y: 0, width: 0, height: 0 })
   const isMaximized = ref(false)
   const isDragging = ref(false)
@@ -107,7 +112,7 @@ export function useFloatingWindow(options: FloatingWindowOptions): FloatingWindo
       const w = initialPos.width - (e.clientX - initialPos.x)
       if (w >= minWidth) {
         position.width = w
-        position.x = e.clientX
+        position.x = Math.max(0, e.clientX) // 不推出左边界
       }
     }
     const growSouth = () => {
@@ -117,7 +122,7 @@ export function useFloatingWindow(options: FloatingWindowOptions): FloatingWindo
       const h = initialPos.height - (e.clientY - initialPos.y)
       if (h >= minHeight) {
         position.height = h
-        position.y = e.clientY
+        position.y = Math.max(topOffset, e.clientY) // 不越过顶栏
       }
     }
 

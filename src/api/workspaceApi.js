@@ -1,33 +1,80 @@
-import { createCrud } from './crud.js'
+import { createCrud, transact } from './crud.js'
 import { COLLECTIONS } from '@/storage/driver.js'
 
 const workspaces = createCrud(COLLECTIONS.WORKSPACES)
 const categories = createCrud(COLLECTIONS.WORKSPACE_CATEGORIES)
+const tasks = createCrud(COLLECTIONS.TASKS)
+const chatMessages = createCrud(COLLECTIONS.CHAT_MESSAGES)
 
 const DEFAULT_COLOR = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'
 
-/** 不可变地替换树中目标节点 */
+/** 不可变地替换树中目标节点;返回 { tree, hit } —— 未命中时调用方必须知道(防"假保存") */
 function mapTree(items, fileId, fn) {
-  return items.map(item => {
-    if (String(item.id) === String(fileId)) return fn(item)
-    if (item.children) return { ...item, children: mapTree(item.children, fileId, fn) }
+  let hit = false
+  const tree = items.map(item => {
+    if (String(item.id) === String(fileId)) {
+      hit = true
+      return fn(item)
+    }
+    if (item.children) {
+      const sub = mapTree(item.children, fileId, fn)
+      if (sub.hit) hit = true
+      return { ...item, children: sub.tree }
+    }
     return item
   })
+  return { tree, hit }
 }
 
-/** 不可变地从树中删除目标节点 */
+/** 不可变地从树中删除目标节点;返回 { tree, hit } 供命中检测(与 mapTree 对齐) */
 function removeFromTree(items, fileId) {
-  return items
-    .filter(item => String(item.id) !== String(fileId))
-    .map(item => item.children ? { ...item, children: removeFromTree(item.children, fileId) } : item)
+  let hit = false
+  const tree = items
+    .filter(item => {
+      if (String(item.id) === String(fileId)) {
+        hit = true
+        return false
+      }
+      return true
+    })
+    .map(item => {
+      if (!item.children) return item
+      const sub = removeFromTree(item.children, fileId)
+      if (sub.hit) hit = true
+      return { ...item, children: sub.tree }
+    })
+  return { tree, hit }
 }
 
 async function updateFileTree(workspaceId, fileId, fn) {
-  const ws = await workspaces.get(workspaceId)
-  if (!ws) return null
-  const files = mapTree(ws.files || [], fileId, fn)
-  await workspaces.update(workspaceId, { files })
-  return files
+  let result = null
+  // 读改写都在 transact 内:并发文件操作不会互相覆盖
+  await transact(COLLECTIONS.WORKSPACES, (all) => {
+    const index = all.findIndex(w => String(w.id) === String(workspaceId))
+    if (index === -1) return null
+    const { tree, hit } = mapTree(all[index].files || [], fileId, fn)
+    if (!hit) return null // 目标节点不存在:不写库,返回 null 让调用方提示
+    result = tree
+    const next = all.slice()
+    next[index] = { ...all[index], files: tree }
+    return next
+  })
+  return result
+}
+
+/** 在 transact 内修改某工作区的 files 字段;工作区不存在时放弃写入并返回 null */
+async function mutateFiles(workspaceId, mutate) {
+  let result = null
+  await transact(COLLECTIONS.WORKSPACES, (all) => {
+    const index = all.findIndex(w => String(w.id) === String(workspaceId))
+    if (index === -1) return null
+    const files = mutate(all[index].files || [])
+    result = files
+    const next = all.slice()
+    next[index] = { ...all[index], files }
+    return next
+  })
+  return result
 }
 
 /** 新工作区的默认文件树 */
@@ -44,7 +91,19 @@ export const workspaceApi = {
   list: workspaces.list,
   get: workspaces.get,
   update: workspaces.update,
-  remove: workspaces.remove,
+
+  /** 删除工作区:级联删除其任务与聊天记录(id 会被 genId 复用,残留数据会"复活"在新工作区) */
+  async remove(id) {
+    const allTasks = await tasks.list()
+    for (const t of allTasks.filter(t => String(t.workspaceId) === String(id))) {
+      await tasks.remove(t.id)
+    }
+    const allMessages = await chatMessages.list()
+    for (const m of allMessages.filter(m => String(m.workspaceId) === String(id))) {
+      await chatMessages.remove(m.id)
+    }
+    await workspaces.remove(id)
+  },
 
   /** 创建工作区:补默认值(图标/状态/进度/默认文件树) */
   async create({ name, description, categoryId }) {
@@ -61,7 +120,7 @@ export const workspaceApi = {
       fileCount: 0,
       updateTime: '刚刚',
       color: DEFAULT_COLOR,
-      files: DEFAULT_FILES
+      files: JSON.parse(JSON.stringify(DEFAULT_FILES)) // 每个新工作区独立副本,避免共享模块级引用
     })
   },
 
@@ -86,20 +145,14 @@ export const workspaceApi = {
 
   /** 新建文件(根层级) */
   async addFile(workspaceId, name) {
-    const ws = await workspaces.get(workspaceId)
-    if (!ws) return null
-    const files = [...(ws.files || []), { id: `f-${Date.now()}`, name, type: 'file', content: '' }]
-    await workspaces.update(workspaceId, { files })
-    return files
+    return mutateFiles(workspaceId, (files) =>
+      [...files, { id: `f-${crypto.randomUUID()}`, name, type: 'file', content: '' }])
   },
 
   /** 新建文件夹(根层级) */
   async addFolder(workspaceId, name) {
-    const ws = await workspaces.get(workspaceId)
-    if (!ws) return null
-    const files = [...(ws.files || []), { id: `d-${Date.now()}`, name, type: 'folder', children: [] }]
-    await workspaces.update(workspaceId, { files })
-    return files
+    return mutateFiles(workspaceId, (files) =>
+      [...files, { id: `d-${crypto.randomUUID()}`, name, type: 'folder', children: [] }])
   },
 
   /** 重命名文件/文件夹(递归查找) */
@@ -107,13 +160,20 @@ export const workspaceApi = {
     return updateFileTree(workspaceId, fileId, item => ({ ...item, name: newName }))
   },
 
-  /** 删除文件/文件夹(递归查找) */
+  /** 删除文件/文件夹(递归查找);未命中返回 null(与 rename/save 语义一致) */
   async deleteFile(workspaceId, fileId) {
-    const ws = await workspaces.get(workspaceId)
-    if (!ws) return null
-    const files = removeFromTree(ws.files || [], fileId)
-    await workspaces.update(workspaceId, { files })
-    return files
+    let result = null
+    await transact(COLLECTIONS.WORKSPACES, (all) => {
+      const index = all.findIndex(w => String(w.id) === String(workspaceId))
+      if (index === -1) return null
+      const { tree, hit } = removeFromTree(all[index].files || [], fileId)
+      if (!hit) return null
+      result = tree
+      const next = all.slice()
+      next[index] = { ...all[index], files: tree }
+      return next
+    })
+    return result
   },
 
   /** 保存文件内容 */
@@ -133,11 +193,11 @@ export const workspaceApi = {
     return categories.update(id, { name })
   },
 
-  /** 删除分类:该分类下的工作区变为未分类 */
+  /** 删除分类:该分类下的工作区变为未分类(id 比较与 crud 全层一致,字符串化) */
   async removeCategory(id) {
     const list = await workspaces.list()
     for (const ws of list) {
-      if (ws.categoryId === id) {
+      if (String(ws.categoryId) === String(id)) {
         await workspaces.update(ws.id, { categoryId: null })
       }
     }

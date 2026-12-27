@@ -89,9 +89,11 @@ describe('TypeList 交互', () => {
 
   test('下拉命令:复制/删除透传 emit', async () => {
     const wrapper = mountList()
-    const dropdowns = wrapper.findAllComponents(ElDropdown)
-    dropdowns[0].vm.$emit('command', 'duplicate')
-    dropdowns[1].vm.$emit('command', 'delete')
+    // 按条目文本定位其下拉(不依赖渲染顺序)
+    const dropdownOf = (name) =>
+      wrapper.findAll('.type-item').find(i => i.text().includes(name)).findComponent(ElDropdown)
+    dropdownOf('开发任务').vm.$emit('command', 'duplicate')
+    dropdownOf('测试任务').vm.$emit('command', 'delete')
     await flushAsync()
 
     expect(wrapper.emitted('duplicate')).toEqual([['t1']])
@@ -99,16 +101,23 @@ describe('TypeList 交互', () => {
   })
 
   test('下拉命令:导出生成 JSON 下载并提示', async () => {
-    // jsdom 无 URL.createObjectURL,打桩
+    // jsdom 无 URL.createObjectURL,打桩并在测后恢复
+    const originalCreate = URL.createObjectURL
+    const originalRevoke = URL.revokeObjectURL
     URL.createObjectURL = vi.fn(() => 'blob:mock')
     URL.revokeObjectURL = vi.fn()
-    const wrapper = mountList()
-    const dropdown = wrapper.findAllComponents(ElDropdown)[0]
-    dropdown.vm.$emit('command', 'export')
-    await flushAsync()
+    try {
+      const wrapper = mountList()
+      const dropdown = wrapper.findAllComponents(ElDropdown)[0]
+      dropdown.vm.$emit('command', 'export')
+      await flushAsync()
 
-    expect(URL.createObjectURL).toHaveBeenCalled()
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock')
-    expect(ElMessage.success).toHaveBeenCalledWith('任务类型已导出')
+      expect(URL.createObjectURL).toHaveBeenCalled()
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock')
+      expect(ElMessage.success).toHaveBeenCalledWith('任务类型已导出')
+    } finally {
+      URL.createObjectURL = originalCreate
+      URL.revokeObjectURL = originalRevoke
+    }
   })
 })

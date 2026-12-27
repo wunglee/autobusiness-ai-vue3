@@ -14,8 +14,6 @@ vi.mock('element-plus', async (importOriginal) => {
 
 const storage = await import('@/storage/index.js')
 const { ElMessage, ElMessageBox } = await import('element-plus')
-// mountView 的 options 展开会整体覆盖合并后的 global,传 stubs 时需自带 plugins
-const { default: ElementPlus } = await import('element-plus')
 const { default: TaskTypeConfig } = await import('@/views/Workspace/TaskConfig/TaskTypeConfig.vue')
 
 // 左右面板替身:TypeList 暴露列表与事件出口,TypeEditor(内部含 StateMachine 重组件)整体屏蔽
@@ -39,7 +37,6 @@ function mountConfig() {
   return mountView(TaskTypeConfig, {
     props: { modelValue: false },
     global: {
-      plugins: [ElementPlus],
       stubs: {
         teleport: true,
         TypeList: TypeListStub,
@@ -108,16 +105,37 @@ describe('TaskTypeConfig 本地草稿操作', () => {
     expect(storage.__peek('taskTypes')).toHaveLength(3)
   })
 
-  test('确认删除类型只删本地草稿,不落库', async () => {
+  /** 新建一个无任务占用的草稿类型,返回其 id(从编辑面板的 props 读) */
+  async function createDraftType(wrapper) {
+    await emitList(wrapper, 'create')
+    await flushAsync()
+    return wrapper.findComponent({ name: 'TypeEditor' }).props('type').id
+  }
+
+  test('被任务占用的类型禁止删除并告警', async () => {
     const wrapper = mountConfig()
     await openConfig(wrapper)
 
+    // 种子类型 1 下有种子任务
     await emitList(wrapper, 'delete', '1')
+    await flushAsync()
+
+    expect(ElMessage.warning).toHaveBeenCalledWith(expect.stringContaining('请先迁移或删除'))
+    expect(ElMessageBox.confirm).not.toHaveBeenCalled()
+    expect(wrapper.findAll('.type-item')).toHaveLength(3)
+  })
+
+  test('确认删除类型只删本地草稿,不落库', async () => {
+    const wrapper = mountConfig()
+    await openConfig(wrapper)
+    const draftId = await createDraftType(wrapper)
+
+    await emitList(wrapper, 'delete', draftId)
     await flushAsync()
 
     expect(ElMessageBox.confirm).toHaveBeenCalled()
     const names = wrapper.findAll('.type-item').map(i => i.text())
-    expect(names).toEqual(['设计任务', '开发任务'])
+    expect(names).toEqual(['需求任务', '设计任务', '开发任务'])
     expect(ElMessage.success).toHaveBeenCalledWith('任务类型已删除')
     expect(storage.__peek('taskTypes')).toHaveLength(3)
   })
@@ -125,22 +143,24 @@ describe('TaskTypeConfig 本地草稿操作', () => {
   test('删除当前选中类型后自动选中剩余第一个', async () => {
     const wrapper = mountConfig()
     await openConfig(wrapper)
+    const draftId = await createDraftType(wrapper) // 新建后自动选中它
 
-    await emitList(wrapper, 'delete', '1')
+    await emitList(wrapper, 'delete', draftId)
     await flushAsync()
 
-    expect(wrapper.find('.type-editor-stub').text()).toBe('设计任务')
+    expect(wrapper.find('.type-editor-stub').text()).toBe('需求任务')
   })
 
   test('取消删除时草稿列表不变', async () => {
     ElMessageBox.confirm.mockRejectedValueOnce(new Error('cancel'))
     const wrapper = mountConfig()
     await openConfig(wrapper)
+    const draftId = await createDraftType(wrapper)
 
-    await emitList(wrapper, 'delete', '1')
+    await emitList(wrapper, 'delete', draftId)
     await flushAsync()
 
-    expect(wrapper.findAll('.type-item')).toHaveLength(3)
+    expect(wrapper.findAll('.type-item')).toHaveLength(4)
     expect(ElMessage.success).not.toHaveBeenCalledWith('任务类型已删除')
   })
 })
@@ -176,12 +196,20 @@ describe('TaskTypeConfig 保存全部', () => {
     const wrapper = mountConfig()
     await openConfig(wrapper)
 
-    await emitList(wrapper, 'delete', '3')
+    // 建两个草稿再删一个:删除对象必须无任务占用
+    await emitList(wrapper, 'create')
+    await flushAsync()
+    const draftId = wrapper.findComponent({ name: 'TypeEditor' }).props('type').id
+    await emitList(wrapper, 'create')
+    await flushAsync()
+
+    await emitList(wrapper, 'delete', draftId)
     await flushAsync()
     await wrapper.findAll('.dialog-footer button').at(-1).trigger('click')
     await flushAsync()
 
     const persisted = storage.__peek('taskTypes')
-    expect(persisted.map(t => t.id)).toEqual(['1', '2'])
+    expect(persisted).toHaveLength(4) // 3 种子 + 1 幸存草稿
+    expect(persisted.map(t => t.id)).not.toContain(draftId)
   })
 })

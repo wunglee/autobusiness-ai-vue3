@@ -1,4 +1,4 @@
-import { createCrud } from './crud.js'
+import { createCrud, transact } from './crud.js'
 import { COLLECTIONS } from '@/storage/driver.js'
 
 const taskTypes = createCrud(COLLECTIONS.TASK_TYPES, { stringId: true })
@@ -56,33 +56,36 @@ export const taskTypeApi = {
     return copy
   },
 
-  /** 新建类型:默认模板(待办/已完成 两状态) */
+  /** 新建类型:默认模板(待办/已完成 两状态);transact 内读改写,并发不撞 id */
   async create(name) {
-    const all = await taskTypes.list()
-    const numericIds = all.map(t => Number(t.id)).filter(Number.isFinite)
-    const id = String(numericIds.length > 0 ? Math.max(...numericIds) + 1 : 1)
     const now = new Date().toISOString()
-    const type = {
-      id,
-      name,
-      icon: '📋',
-      description: '',
-      color: '#409eff',
-      isSystemType: false,
-      isActive: true,
-      attributes: [],
-      statuses: [
-        { key: 'todo', label: '待办', color: '#909399', order: 1, type: 'initial', position: { x: 50, y: 50 } },
-        { key: 'done', label: '已完成', color: '#67c23a', order: 2, type: 'final', position: { x: 200, y: 50 } }
-      ],
-      transitions: [],
-      allowedChildTypes: [],
-      createdAt: now,
-      updatedAt: now
-    }
-    all.push(type)
-    await taskTypes.saveAll(all)
-    return type
+    let created = null
+
+    await transact(COLLECTIONS.TASK_TYPES, (all) => {
+      const numericIds = all.map(t => Number(t.id)).filter(Number.isFinite)
+      const id = String(numericIds.length > 0 ? Math.max(...numericIds) + 1 : 1)
+      const type = {
+        id,
+        name,
+        icon: '📋',
+        description: '',
+        color: '#409eff',
+        isSystemType: false,
+        isActive: true,
+        attributes: [],
+        statuses: [
+          { key: 'todo', label: '待办', color: '#909399', order: 1, type: 'initial', position: { x: 50, y: 50 } },
+          { key: 'done', label: '已完成', color: '#67c23a', order: 2, type: 'final', position: { x: 200, y: 50 } }
+        ],
+        transitions: [],
+        allowedChildTypes: [],
+        createdAt: now,
+        updatedAt: now
+      }
+      created = type
+      return [...all, type]
+    })
+    return created
   }
 }
 

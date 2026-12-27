@@ -52,25 +52,39 @@ export function createMentionButton(
   return button
 }
 
-/** 把提及按钮插入输入框,替换「@关键字」文本段 */
+/**
+ * 把提及按钮插入输入框:只替换 textNode 内的「@关键字」片段,其余节点
+ * (包括已有的提及按钮)原样保留——不能用 textContent 拍平重建,那会摧毁已有提及。
+ * 插入后光标移动到按钮之后。
+ */
 export function insertMention(
-  input: HTMLElement,
+  textNode: Text,
   agent: MentionAgent,
   atIndex: number,
   keyword: string,
   onToolsClick: (agent: MentionAgent, iconEl: HTMLElement, e: MouseEvent) => void
 ): void {
-  const text = input.textContent ?? ''
+  const text = textNode.textContent ?? ''
   const before = text.substring(0, atIndex)
   const after = text.substring(atIndex + keyword.length + 1)
 
-  input.replaceChildren(
-    document.createTextNode(before),
-    createMentionButton(agent, onToolsClick),
-    document.createTextNode(' ')
-  )
-  if (after) {
-    input.appendChild(document.createTextNode(after))
+  const frag = document.createDocumentFragment()
+  if (before) frag.appendChild(document.createTextNode(before))
+  const button = createMentionButton(agent, onToolsClick)
+  frag.appendChild(button)
+  // 按钮后补一个空格(after 自带前导空格时不重复补)
+  frag.appendChild(document.createTextNode(after.startsWith(' ') ? after : ' ' + after))
+  textNode.replaceWith(frag)
+
+  // 光标移到按钮后的空格处(不是尾文本末尾——after 非空时那会越过剩余文本)
+  const tail = button.nextSibling
+  const selection = window.getSelection()
+  if (tail && selection) {
+    const range = document.createRange()
+    range.setStart(tail, 1)
+    range.collapse(true)
+    selection.removeAllRanges()
+    selection.addRange(range)
   }
 }
 
@@ -82,23 +96,36 @@ export interface ExtractedContent {
 /**
  * 提取输入框内容:文本节点按原文计,提及按钮按其智能体名称计(不含工具图标字符);
  * 只认 selectedAgents 里存在的智能体(与发送语义一致)。
+ * contenteditable 里 Shift+Enter 会产生 <br>/<div> 嵌套,递归处理并把块级边界折算成换行。
  */
 export function extractMentionedContent(input: HTMLElement, selectedAgents: MentionAgent[]): ExtractedContent {
   let text = ''
   const mentions: Array<{ id: string | number; name: string }> = []
 
-  for (const node of Array.from(input.childNodes)) {
+  const walk = (node: ChildNode) => {
     if (node.nodeType === Node.TEXT_NODE) {
       text += node.textContent
-      continue
+      return
     }
-    if (node instanceof HTMLElement && node.classList.contains('agent-mention-button')) {
+    if (!(node instanceof HTMLElement)) return
+    if (node.classList.contains('agent-mention-button')) {
       const agent = selectedAgents.find(a => String(a.id) === String(node.dataset.agentId))
       if (agent) {
         mentions.push({ id: agent.id, name: agent.name })
         text += agent.name
       }
+      return
     }
+    if (node.tagName === 'BR') {
+      text += '\n'
+      return
+    }
+    // 块级容器(div/p):内容递归,边界补换行(首个容器不补)
+    const isBlock = ['DIV', 'P'].includes(node.tagName)
+    if (isBlock && text && !text.endsWith('\n')) text += '\n'
+    node.childNodes.forEach(walk)
   }
+  input.childNodes.forEach(walk)
+
   return { text: text.trim(), mentions }
 }

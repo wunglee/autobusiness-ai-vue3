@@ -6,7 +6,7 @@ vi.mock('@/storage/index.js', async () => {
 })
 
 const storage = await import('@/storage/index.js')
-const { createCrud } = await import('@/api/crud.js')
+const { createCrud, transact } = await import('@/api/crud.js')
 
 beforeEach(() => storage.__seed())
 
@@ -69,5 +69,34 @@ describe('createCrud 通用集合操作', () => {
     const list = await crud.list()
     expect(list).toHaveLength(1)
     expect(list[0].name).toBe('唯一元素')
+  })
+
+  test('remove 未命中时不写库', async () => {
+    const before = await crud.list()
+    await crud.remove(999)
+    expect(await crud.list()).toEqual(before)
+  })
+
+  test('并发 create 不丢数据不撞 id(写队列串行化)', async () => {
+    // 并发发起 3 个创建:读改写全在队列内,各自拿到最新快照
+    const [a, b, c] = await Promise.all([
+      crud.create({ name: '并发A' }),
+      crud.create({ name: '并发B' }),
+      crud.create({ name: '并发C' })
+    ])
+    const ids = [a.id, b.id, c.id]
+    expect(new Set(ids).size).toBe(3) // id 不重复
+    const list = await crud.list()
+    expect(list).toHaveLength(6) // 3 种子 + 3 并发,一条不丢
+  })
+
+  test('transact:回调拿到最新快照,返回数组即落库;返回 null 放弃写入', async () => {
+    const seen = []
+    await transact('llms', (items) => { seen.push(items.length); return [...items, { id: 50, name: '事务新增' }] })
+    await transact('llms', (items) => { seen.push(items.length); return null })
+    expect(seen).toEqual([3, 4]) // 第二次读到第一次写入后的快照
+    const list = await crud.list()
+    expect(list).toHaveLength(4) // null 未覆盖写入
+    expect(list.at(-1).name).toBe('事务新增')
   })
 })

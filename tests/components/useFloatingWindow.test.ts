@@ -107,7 +107,7 @@ describe('useFloatingWindow 缩放', () => {
     up()
   })
 
-  test('w 方向同时改宽与 x;n 方向同时改高与 y', () => {
+  test('w 方向同时改宽与 x;n 方向同时改高与 y(不越过顶栏)', () => {
     const { api: win } = mountWindow()
     win.startResize('w')
     move(50, 0) // 左边缘左移 50 → 宽+50,x=50
@@ -116,9 +116,9 @@ describe('useFloatingWindow 缩放', () => {
     up()
 
     win.startResize('n')
-    move(0, 50)
+    move(0, 50) // 期望 y=50,但 topOffset=64 → 钳到 64
     expect(win.position.height).toBe(650)
-    expect(win.position.y).toBe(50)
+    expect(win.position.y).toBe(64)
     up()
   })
 
@@ -130,15 +130,15 @@ describe('useFloatingWindow 缩放', () => {
     up()
 
     win.startResize('nw')
-    move(50, 50)
+    move(50, 70) // y=70 ≥ topOffset 64,不钳
     expect([win.position.x, win.position.y, win.position.width, win.position.height])
-      .toEqual([50, 50, 650, 750])
+      .toEqual([50, 70, 650, 730])
     up()
 
     win.startResize('ne')
     move(800, 100)
     expect(win.position.width).toBe(750) // e: 800 - (50+650)
-    expect(win.position.y).toBe(100)     // n: 50 → 100 收 50
+    expect(win.position.y).toBe(100)     // n: 70 → 100 收 30
     up()
 
     win.startResize('sw')

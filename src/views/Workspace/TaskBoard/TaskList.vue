@@ -153,7 +153,8 @@ const filteredTasks = computed(() => {
 const rootTasks = computed(() => {
   return filteredTasks.value
       .filter(task => !task.parentId)
-      .sort((a, b) => a.createdAt - b.createdAt)
+      // createdAt 是 ISO 字符串,字典序即时间序(直接相减会得到 NaN)
+      .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
 })
 
 // 🔥 提供数据注入给子组件:注入的是「过滤后」列表,保证搜索对整棵树一致生效

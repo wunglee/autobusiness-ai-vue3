@@ -115,7 +115,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Document,
@@ -129,7 +129,7 @@ import {
 
 import { useNamedEntityActions } from "@/components/useNamedEntityActions";
 
-const { handleCreate, handleRename, handleDelete } = useNamedEntityActions()
+const { handleRename, handleDelete } = useNamedEntityActions()
 
 // 重命名
 const onRename = async (file) => {
@@ -246,11 +246,11 @@ const createFolder = async () => {
         {
           confirmButtonText: '确定',
           cancelButtonText: '取消',
-          inputPattern: /^[\w\-. ]+$/,
-          inputErrorMessage: '文件夹名格式不正确'
+          inputPattern: /^[^\\/:*?"<>|]+$/,
+          inputErrorMessage: '文件夹名不能包含 \\ / : * ? " < > |'
         }
     )
-    emit('create-folder', folderName)
+    emit('create-folder', folderName.trim())
   } catch {
     // 用户取消
   }
@@ -265,11 +265,11 @@ const createFile = async () => {
         {
           confirmButtonText: '确定',
           cancelButtonText: '取消',
-          inputPattern: /^[\w\-. ]+$/,
-          inputErrorMessage: '文件名格式不正确'
+          inputPattern: /^[^\\/:*?"<>|]+$/,
+          inputErrorMessage: '文件名不能包含 \\ / : * ? " < > |'
         }
     )
-    emit('create-file', fileName)
+    emit('create-file', fileName.trim())
   } catch {
     // 用户取消
   }
@@ -283,6 +283,20 @@ const handleContentChange = () => {
     })
   }
 }
+
+// 已打开的标签页跟随树的删除/重命名(否则删除后还能继续"保存"一个已不存在的文件)
+const flattenTree = (items) => items.flatMap(i => [i, ...(i.children ? flattenTree(i.children) : [])])
+watch(() => props.files, (files) => {
+  const alive = new Map(flattenTree(files || []).map(f => [String(f.id), f]))
+  for (const opened of [...openedFiles.value]) {
+    const fresh = alive.get(String(opened.id))
+    if (!fresh) {
+      closeFile(opened.id)
+    } else if (fresh.name !== opened.name) {
+      opened.name = fresh.name
+    }
+  }
+}, { deep: true })
 </script>
 
 <style scoped>

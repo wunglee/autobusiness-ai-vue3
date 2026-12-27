@@ -105,7 +105,7 @@ describe('WorkspacePage 文件管理交互', () => {
     await fm.find('textarea').setValue('# 新内容')
     await flushAsync()
 
-    expect(ElMessage.success).toHaveBeenCalledWith('文件已保存')
+    // 自动保存不弹 toast(刷屏),只断言持久化
     const ws = storage.__peek('workspaces').find(w => w.id === 1)
     const readme = ws.files[0].children.find(f => f.id === 'doc1-1')
     expect(readme.content).toBe('# 新内容')
@@ -235,5 +235,7 @@ describe('WorkspacePage 空间设置', () => {
     const ws = storage.__peek('workspaces').find(w => w.id === 1)
     expect(ws.name).toBe('改名空间')
     expect(ws.description).toBe('新描述')
+    // 顶栏立即显示新名(currentWorkspace 已回写)
+    expect(wrapper.find('.workspace-name-display').text()).toContain('改名空间')
   })
 })

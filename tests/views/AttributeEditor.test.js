@@ -47,10 +47,16 @@ describe('AttributeEditor 初始化', () => {
     expect(attr.label).toBe('标题')
   })
 
-  test('缺失 config/validation/display 时按类型补默认值', () => {
+  test('缺失 config/validation/display 时按类型补默认值', async () => {
+    // 给定 text 类型缺三块 → 保存时 emit 的对象应补全 validation/config/display
     const wrapper = mountEditor({ ...baseAttr(), config: undefined, validation: undefined, display: undefined })
-    // number 类型无补全对象时会直接读 validation.min,这里用 text 验证 display 补全
-    expect(wrapper.vm).toBeTruthy()
+    await saveBtn(wrapper).trigger('click')
+
+    const saved = wrapper.emitted('save')
+    expect(saved).toBeTruthy()
+    expect(saved[0][0].validation).toEqual({ maxLength: 255 }) // text 类型的默认验证
+    expect(saved[0][0].config).toEqual({})
+    expect(saved[0][0].display).toEqual({ width: 'full' })
   })
 
   test('select 类型缺选项时自动补一个默认选项', async () => {

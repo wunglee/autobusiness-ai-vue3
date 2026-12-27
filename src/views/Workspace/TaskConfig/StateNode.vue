@@ -193,7 +193,7 @@ const handleMouseMove = (e) => {
   dragGhostStyle.value = {
     left: `${clampedGhostX}px`,
     top: `${clampedGhostY}px`,
-    backgroundColor: props.status.color + '80' || '#409eff80',
+    backgroundColor: (props.status.color || '#409eff') + '80',
     border: `2px dashed ${props.status.color || '#409eff'}`,
     display: 'block'
   }
@@ -260,11 +260,11 @@ const handleMouseDown = (event) => {
     startGhostY: 0  // 修改：虚框相对于StateNode的位置为0,0
   }
 
-  // 设置虚框初始位置（修改：直接设置为0,0，因为虚框是StateNode的子元素）
+  // 设置虚框初始位置（修改：相对于StateNode的位置）
   dragGhostStyle.value = {
     left: `0px`,  // 修改：相对于StateNode的位置
     top: `0px`,   // 修改：相对于StateNode的位置
-    backgroundColor: props.status.color + '80' || '#409eff80',
+    backgroundColor: (props.status.color || '#409eff') + '80',
     border: `2px dashed ${props.status.color || '#409eff'}`,
     display: 'block'
   }

@@ -29,7 +29,6 @@
             :task-type="group.taskType"
             @task-click="handleTaskClick"
             @task-drop="handleTaskDrop"
-            @status-change="handleStatusChange"
             @add-task="handleAddTask"
         />
       </div>
@@ -102,10 +101,6 @@ const handleTaskClick = (task) => {
 }
 
 const handleTaskDrop = (task, newStatus) => {
-  emit('status-change', task, newStatus)
-}
-
-const handleStatusChange = (task, newStatus) => {
   emit('status-change', task, newStatus)
 }
 

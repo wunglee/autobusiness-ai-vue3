@@ -575,8 +575,15 @@ const resetForm = () => {
 }
 
 const saveInstance = async () => {
+  // 校验失败(jsdom 下 validate 恒通过,浏览器正常拦截)
   try {
     await instanceForm.value.validate()
+  } catch {
+    return
+  }
+
+  // 落库失败必须提示,不能混进校验的 catch 里静默
+  try {
     saving.value = true
 
     // 转换parametersList为parameters对象
@@ -601,7 +608,8 @@ const saveInstance = async () => {
     editMode.value = false
     resetForm()
   } catch (error) {
-    console.error('表单验证失败:', error)
+    console.error('触发器实例保存失败:', error)
+    ElMessage.error('保存失败，请重试')
   } finally {
     saving.value = false
   }

@@ -216,6 +216,7 @@ const showMentionMenu = ref(false)
 const mentionMenuStyle = ref({})
 const mentionKeyword = ref('')
 const currentMentionPosition = ref(0)
+const currentMentionNode = ref(null) // @ 所在的文本节点(多提及场景必须按节点定位)
 
 // 智能体列表(来自全局智能体配置)
 const allAgents = ref([])
@@ -264,13 +265,16 @@ const handleInput = () => {
   const text = messageInput.value.textContent ?? ''
   hasContent.value = text.trim().length > 0
 
-  // 检测@符号(光标位置由 Selection API 提供,解析逻辑在 mentionUtils)
+  // 检测@符号:以光标所在的文本节点为作用域(已有提及按钮会污染整体 textContent 的偏移)
   const selection = window.getSelection()
-  const query = findMentionQuery(text, selection?.focusOffset ?? 0)
+  const node = selection?.focusNode
+  const inInput = node && node.nodeType === Node.TEXT_NODE && messageInput.value.contains(node)
+  const query = inInput ? findMentionQuery(node.textContent ?? '', selection.focusOffset) : null
 
   if (query) {
     mentionKeyword.value = query.keyword
     currentMentionPosition.value = query.atIndex
+    currentMentionNode.value = node
     showMentionMenuAtCursor()
   } else {
     showMentionMenu.value = false
@@ -309,13 +313,15 @@ const showMentionMenuAtCursor = () => {
 
 // 选择提及的智能体
 const selectMention = (agent) => {
-  insertMention(
-    messageInput.value,
-    agent,
-    currentMentionPosition.value,
-    mentionKeyword.value,
-    (a, iconEl) => showAgentTools(a, iconEl)
-  )
+  if (currentMentionNode.value) {
+    insertMention(
+      currentMentionNode.value,
+      agent,
+      currentMentionPosition.value,
+      mentionKeyword.value,
+      (a, iconEl) => showAgentTools(a, iconEl)
+    )
+  }
   showMentionMenu.value = false
   mentionedAgents.value.push(agent)
   hasContent.value = true
@@ -370,7 +376,7 @@ const sendMessage = async () => {
   chatApi.generateReplies(props.workspaceId, content.mentions, (reply) => {
     messages.value.push(reply)
     scrollToBottom()
-  })
+  }).catch(() => ElMessage.error('回复生成失败')) // 后台回复落库失败不能静默
 
   // 清空输入框(textContent 等效清空所有子节点,避免 innerHTML)
   messageInput.value.textContent = ''
@@ -402,12 +408,16 @@ const formatTime = (timestamp) => {
 
 // 生命周期
 onMounted(async () => {
-  // 加载智能体与历史消息
-  allAgents.value = await agentApi.list()
-  messages.value = await chatApi.listMessages(props.workspaceId)
+  try {
+    // 加载智能体与历史消息
+    allAgents.value = await agentApi.list()
+    messages.value = await chatApi.listMessages(props.workspaceId)
 
-  // 初始化选中的智能体（默认选中前两个）
-  selectedAgentList.value = allAgents.value.slice(0, 2)
+    // 初始化选中的智能体（默认选中前两个）
+    selectedAgentList.value = allAgents.value.slice(0, 2)
+  } catch (e) {
+    ElMessage.error('聊天记录加载失败')
+  }
 })
 </script>
 

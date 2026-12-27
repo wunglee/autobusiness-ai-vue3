@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeEach, vi } from 'vitest'
+import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mountView, flushAsync } from '../helpers/mountApp.js'
 
 vi.mock('@/storage/index.js', async () => {
@@ -21,6 +21,12 @@ beforeEach(async () => {
   await storage.__seed()
   vi.clearAllMocks()
   document.body.replaceChildren() // 清理上例残留的 teleport 浮层(popover/dialog 挂到 body)
+})
+
+// window.getSelection 在 @提及用例中被整体打桩,测完恢复,不污染后续文件
+const originalGetSelection = window.getSelection?.bind(window)
+afterEach(() => {
+  if (originalGetSelection) window.getSelection = originalGetSelection
 })
 
 async function mountChat() {
@@ -244,14 +250,20 @@ describe('AgentTeamChat 窗口拖拽与缩放(接线层)', () => {
   })
 })
 
-/** 打桩 window.getSelection:jsdom 的 Selection 不维护 focusOffset,Range 无 getBoundingClientRect */
+/** 打桩 window.getSelection:jsdom 的 Selection 不维护 focusNode/focusOffset,Range 无 getBoundingClientRect */
 function stubSelectionAtEnd(el) {
-  window.getSelection = () => ({
-    get focusOffset() { return (el.textContent || '').length },
-    getRangeAt: () => ({ getBoundingClientRect: () => ({ left: 0, bottom: 0 }) }),
-    removeAllRanges: () => {},
-    addRange: () => {}
-  })
+  window.getSelection = () => {
+    // 光标视为落在最后一个文本节点末尾(组件按焦点文本节点解析 @)
+    const textNodes = [...el.childNodes].filter(n => n.nodeType === Node.TEXT_NODE)
+    const last = textNodes.at(-1) ?? null
+    return {
+      focusNode: last,
+      get focusOffset() { return last ? (last.textContent || '').length : 0 },
+      getRangeAt: () => ({ getBoundingClientRect: () => ({ left: 0, bottom: 0 }) }),
+      removeAllRanges: () => {},
+      addRange: () => {}
+    }
+  }
 }
 
 describe('AgentTeamChat @提及流程', () => {

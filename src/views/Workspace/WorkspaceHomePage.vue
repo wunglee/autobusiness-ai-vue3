@@ -323,13 +323,17 @@ async function handleWorkspaceCommand(cmd, ws) {
     editingWorkspace.value = ws
     showConfigDialog.value = true
   } else if (cmd === 'duplicate') {
-    const copied = await workspaceApi.duplicate(ws.id)
-    if (!copied) {
-      ElMessage.error('复制失败：工作空间不存在')
-      return
+    try {
+      const copied = await workspaceApi.duplicate(ws.id)
+      if (!copied) {
+        ElMessage.error('复制失败：工作空间不存在')
+        return
+      }
+      await loadData()
+      ElMessage.success('工作空间已复制')
+    } catch (e) {
+      ElMessage.error('复制失败，请重试')
     }
-    await loadData()
-    ElMessage.success('工作空间已复制')
   } else if (cmd === 'delete') {
     ElMessageBox.confirm(
         `确定要删除工作空间 "${ws.name}" 吗？此操作不可恢复。`,
@@ -347,23 +351,28 @@ async function handleWorkspaceCommand(cmd, ws) {
 }
 
 async function saveWorkspace(formData) {
-  if (editingWorkspace.value) {
-    await workspaceApi.update(editingWorkspace.value.id, {
-      name: formData.name,
-      description: formData.description
-    })
-    ElMessage.success('工作空间已更新')
-  } else {
-    await workspaceApi.create({
-      name: formData.name,
-      description: formData.description,
-      categoryId: activeCategoryId.value
-    })
-    ElMessage.success('工作空间已创建')
+  try {
+    if (editingWorkspace.value) {
+      await workspaceApi.update(editingWorkspace.value.id, {
+        name: formData.name,
+        description: formData.description
+      })
+      ElMessage.success('工作空间已更新')
+    } else {
+      await workspaceApi.create({
+        name: formData.name,
+        description: formData.description,
+        categoryId: activeCategoryId.value
+      })
+      ElMessage.success('工作空间已创建')
+    }
+    await loadData()
+    showConfigDialog.value = false
+    editingWorkspace.value = null
+  } catch (e) {
+    // 落库失败:弹窗保持打开,表单不丢
+    ElMessage.error('保存失败，请重试')
   }
-  await loadData()
-  showConfigDialog.value = false
-  editingWorkspace.value = null
 }
 </script>
 

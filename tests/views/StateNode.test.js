@@ -130,12 +130,13 @@ describe('StateNode 拖拽', () => {
     expect(wrapper.find('.state-node').classes()).not.toContain('dragging')
   })
 
-  test('卸载后全局监听被清理(再次移动鼠标不报错)', async () => {
+  test('卸载后全局监听被清理(再次移动鼠标不 emit)', async () => {
     const wrapper = mountNode(makeStatus())
     await wrapper.find('.state-node').trigger('mousedown', { clientX: 0, clientY: 0 })
     wrapper.unmount()
     document.dispatchEvent(new MouseEvent('mousemove', { clientX: 50, clientY: 50 }))
     document.dispatchEvent(new MouseEvent('mouseup', { clientX: 50, clientY: 50 }))
-    // 无异常即通过
+    // 监听器若泄漏,mouseup 会 emit move
+    expect(wrapper.emitted('move')).toBeUndefined()
   })
 })

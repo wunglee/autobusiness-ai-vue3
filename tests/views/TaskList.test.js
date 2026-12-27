@@ -183,8 +183,9 @@ describe('TaskList 右键菜单', () => {
 
   test('菜单选择 create/edit 透传;copy 提示开发中', async () => {
     const wrapper = mountList()
-    // 每次选择后菜单关闭并清空 task,需重新右键
-    const reopen = () => wrapper.findAll('.node-content')[1].trigger('contextmenu', { clientX: 0, clientY: 0 })
+    // 每次选择后菜单关闭并清空 task,需重新右键(按标题定位,不依赖排序)
+    const parentNode = () => wrapper.findAll('.task-node').find(n => n.find('.task-title').text() === '父任务')
+    const reopen = () => parentNode().find('.node-content').trigger('contextmenu', { clientX: 0, clientY: 0 })
 
     await reopen()
     await clickMenuItem(wrapper, '创建子任务')

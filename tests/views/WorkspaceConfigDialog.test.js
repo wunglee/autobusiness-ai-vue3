@@ -79,7 +79,7 @@ describe('WorkspaceConfigDialog 确认与取消', () => {
     expect(wrapper.emitted('confirm')).toBeUndefined()
   })
 
-  test('填写名称后确认,抛出 confirm 与表单数据并关闭', async () => {
+  test('填写名称后确认,抛出 confirm 与表单数据;弹窗不自行关闭(由父组件落库成功后关闭)', async () => {
     const wrapper = await mountDialog()
     await nameInput(wrapper).setValue('新工作区')
     await wrapper.find('textarea').setValue('一些描述')
@@ -90,7 +90,8 @@ describe('WorkspaceConfigDialog 确认与取消', () => {
       name: '新工作区',
       description: '一些描述'
     })
-    expect(wrapper.emitted('update:modelValue').at(-1)).toEqual([false])
+    // 关闭权责在父组件:弹窗不再自己 emit update:modelValue=false
+    expect(wrapper.emitted('update:modelValue') ?? []).not.toContainEqual([false])
   })
 
   test('取消按钮抛出 cancel 并关闭', async () => {

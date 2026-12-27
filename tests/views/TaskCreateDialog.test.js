@@ -14,8 +14,6 @@ vi.mock('element-plus', async (importOriginal) => {
 
 const storage = await import('@/storage/index.js')
 const { ElMessage } = await import('element-plus')
-// mountView 的 options 展开会整体覆盖合并后的 global,传 stubs 时需自带 plugins
-const { default: ElementPlus } = await import('element-plus')
 const { taskTypeApi } = await import('@/api')
 const { default: TaskCreateDialog } = await import('@/views/Workspace/TaskBoard/TaskCreateDialog.vue')
 
@@ -31,10 +29,10 @@ const ElDialogStub = {
 }
 
 function mountDialog(props = {}) {
+  // mountView 始终含 ElementPlus 插件,只需传 stubs
   return mountView(TaskCreateDialog, {
     props: { modelValue: false, taskTypes: [], ...props },
     global: {
-      plugins: [ElementPlus],
       stubs: { ElDialog: ElDialogStub }
     }
   })
@@ -145,8 +143,7 @@ describe('TaskCreateDialog 提交', () => {
     await wrapper.find('input[placeholder="请输入任务标题"]').setValue('实现登录接口')
 
     await wrapper.find('.dialog-footer button[type="button"].el-button--primary').trigger('click')
-    // handleConfirm 内有 500ms 模拟延迟
-    await new Promise(resolve => setTimeout(resolve, 700))
+    await flushAsync()
 
     const emitted = wrapper.emitted('confirm')
     expect(emitted).toHaveLength(1)
@@ -155,7 +152,8 @@ describe('TaskCreateDialog 提交', () => {
     expect(taskData.typeId).toBe('3')
     expect(taskData.parentId).toBe('1')
     expect(taskData.remainingBudget).toBe(taskData.budget)
-    expect(ElMessage.success).toHaveBeenCalledWith('任务创建成功')
+    // 成功提示由父组件落库后发出,弹窗自己不弹
+    expect(ElMessage.success).not.toHaveBeenCalledWith('任务创建成功')
   })
 
   test('无父任务时提交的 parentId 为 null', async () => {
@@ -167,7 +165,7 @@ describe('TaskCreateDialog 提交', () => {
     await wrapper.find('input[placeholder="请输入任务标题"]').setValue('独立任务')
 
     await wrapper.find('.dialog-footer button.el-button--primary').trigger('click')
-    await new Promise(resolve => setTimeout(resolve, 700))
+    await flushAsync()
 
     const emitted = wrapper.emitted('confirm')
     expect(emitted).toHaveLength(1)

@@ -85,10 +85,12 @@ describe('workspaceApi 工作区', () => {
     expect(await workspaceApi.saveFileContent(999, 'x', 'y')).toBeNull()
   })
 
-  test('renameFile 目标文件不存在时树不变', async () => {
+  test('renameFile 目标文件不存在时返回 null 且不写库(防"假保存")', async () => {
     const before = (await workspaceApi.get(1)).files
     const files = await workspaceApi.renameFile(1, 'not-exist', 'x')
-    expect(files).toEqual(before)
+    expect(files).toBeNull()
+    // 存储中的树确实未变
+    expect((await workspaceApi.get(1)).files).toEqual(before)
   })
 
   test('create 不传 description/categoryId 时的兜底分支', async () => {
@@ -97,13 +99,13 @@ describe('workspaceApi 工作区', () => {
     expect(ws.categoryId).toBeNull()
   })
 
-  test('文件树为 undefined/null 的工作区按空树处理', async () => {
+  test('文件树为 undefined/null 的工作区:rename 未命中返回 null,新建仍可用', async () => {
     // 构造一个 files 字段为空值的工作区(null 在 JSON 序列化后仍然保留)
     const ws = await workspaceApi.create({ name: '无文件树' })
     await workspaceApi.update(ws.id, { files: null })
 
     const files = await workspaceApi.renameFile(ws.id, 'any', 'x')
-    expect(files).toEqual([])
+    expect(files).toBeNull() // 空树上 rename 必然未命中
 
     const afterAddFile = await workspaceApi.addFile(ws.id, 'first.md')
     expect(afterAddFile).toHaveLength(1)
@@ -114,7 +116,7 @@ describe('workspaceApi 工作区', () => {
 
     await workspaceApi.update(ws.id, { files: null })
     const afterDelete = await workspaceApi.deleteFile(ws.id, 'any')
-    expect(afterDelete).toEqual([])
+    expect(afterDelete).toBeNull() // 未命中:与 rename 语义一致
   })
 })
 

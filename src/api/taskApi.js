@@ -1,4 +1,4 @@
-import { createCrud } from './crud.js'
+import { createCrud, transact } from './crud.js'
 import { COLLECTIONS } from '@/storage/driver.js'
 
 const tasks = createCrud(COLLECTIONS.TASKS, { stringId: true })
@@ -11,29 +11,43 @@ export const taskApi = {
     return all.filter(t => String(t.workspaceId) === String(workspaceId))
   },
 
+  /** 某任务类型下的任务数(删除类型前的占用检查) */
+  async countByType(typeId) {
+    const all = await tasks.list()
+    return all.filter(t => String(t.typeId) === String(typeId)).length
+  },
+
   /**
-   * 创建任务:自动计算树形字段(level/path),并维护父任务 hasChildren
+   * 创建任务:自动计算树形字段(level/path),并维护父任务 hasChildren。
+   * 读改写都在 transact 内:并发创建不会撞 id、不会互相覆盖。
    */
   async create(data) {
-    const all = await tasks.list()
-    const id = Date.now().toString()
     const now = new Date().toISOString()
+    let created = null
 
-    const task = { ...data, id, level: 0, path: id, hasChildren: false, createdAt: now, updatedAt: now }
+    await transact(COLLECTIONS.TASKS, (all) => {
+      // id 与 crud.genId 同语义:数字 max+1 的字符串
+      const numericIds = all.map(t => Number(t.id)).filter(n => Number.isFinite(n))
+      const id = String(numericIds.length > 0 ? Math.max(...numericIds) + 1 : 1)
 
-    if (data.parentId) {
-      const parent = all.find(t => String(t.id) === String(data.parentId))
-      if (parent) {
-        task.level = parent.level + 1
-        task.path = `${parent.path}.${id}`
-        const index = all.findIndex(t => String(t.id) === String(parent.id))
-        all[index] = { ...parent, hasChildren: true }
+      const task = { ...data, id, level: 0, path: id, hasChildren: false, createdAt: now, updatedAt: now }
+      const next = all.slice()
+
+      if (data.parentId) {
+        const parentIndex = next.findIndex(t => String(t.id) === String(data.parentId))
+        if (parentIndex > -1) {
+          const parent = next[parentIndex]
+          task.level = parent.level + 1
+          task.path = `${parent.path}.${id}`
+          next[parentIndex] = { ...parent, hasChildren: true }
+        }
       }
-    }
 
-    all.push(task)
-    await tasks.saveAll(all)
-    return task
+      next.push(task)
+      created = task
+      return next
+    })
+    return created
   },
 
   async update(id, patch) {
@@ -41,7 +55,11 @@ export const taskApi = {
   },
 
   /**
-   * 状态流转:若目标状态是「完成/通过」类终态,进度自动置 100%
+   * 状态流转:与 StateMachine 的规则一致——
+   * - 类型定义了 transitions 时,fromStatus→toStatus 必须存在对应转换,否则抛 INVALID_TRANSITION
+   * - 目标状态不存在于类型定义时抛 UNKNOWN_STATUS
+   * - 目标为终态(type: 'final')时进度自动置 100%
+   * 类型未定义 transitions(未配置规则)时放行,保持向后兼容。
    */
   async changeStatus(id, newStatus) {
     const task = await tasks.get(id)
@@ -49,35 +67,46 @@ export const taskApi = {
 
     const type = await taskTypes.get(task.typeId)
     const statusConfig = type?.statuses?.find(s => s.key === newStatus)
-
-    const patch = { status: newStatus }
-    if (statusConfig && (statusConfig.label.includes('完成') || statusConfig.label.includes('通过'))) {
-      patch.progress = 100
+    if (type && !statusConfig) {
+      throw new Error('UNKNOWN_STATUS')
     }
-    return this.update(id, patch)
-  },
 
-  /** 删除任务:递归删除全部子孙任务 */
-  async remove(id) {
-    const all = await tasks.list()
-    const toDelete = new Set()
-
-    const collect = (taskId) => {
-      toDelete.add(String(taskId))
-      all.filter(t => String(t.parentId) === String(taskId)).forEach(child => collect(child.id))
-    }
-    collect(id)
-
-    // 若父任务不再有其他子任务,回写 hasChildren
-    const deleted = all.find(t => String(t.id) === String(id))
-    let next = all.filter(t => !toDelete.has(String(t.id)))
-    if (deleted?.parentId) {
-      const hasSibling = next.some(t => String(t.parentId) === String(deleted.parentId))
-      if (!hasSibling) {
-        next = next.map(t => String(t.id) === String(deleted.parentId) ? { ...t, hasChildren: false } : t)
+    // 配置了流转规则的类型必须按规则走(画不出来的线,拖拽也不能做)
+    if (type?.transitions?.length) {
+      const allowed = type.transitions.some(t => t.fromStatus === task.status && t.toStatus === newStatus)
+      if (!allowed) {
+        throw new Error('INVALID_TRANSITION')
       }
     }
 
-    await tasks.saveAll(next)
+    const patch = { status: newStatus }
+    if (statusConfig?.type === 'final') {
+      patch.progress = 100
+    }
+    return taskApi.update(id, patch)
+  },
+
+  /** 删除任务:递归删除全部子孙任务(读改写在 transact 内,并发安全) */
+  async remove(id) {
+    await transact(COLLECTIONS.TASKS, (all) => {
+      const toDelete = new Set()
+
+      const collect = (taskId) => {
+        toDelete.add(String(taskId))
+        all.filter(t => String(t.parentId) === String(taskId)).forEach(child => collect(child.id))
+      }
+      collect(id)
+
+      // 若父任务不再有其他子任务,回写 hasChildren
+      const deleted = all.find(t => String(t.id) === String(id))
+      let next = all.filter(t => !toDelete.has(String(t.id)))
+      if (deleted?.parentId) {
+        const hasSibling = next.some(t => String(t.parentId) === String(deleted.parentId))
+        if (!hasSibling) {
+          next = next.map(t => String(t.id) === String(deleted.parentId) ? { ...t, hasChildren: false } : t)
+        }
+      }
+      return next
+    })
   }
 }

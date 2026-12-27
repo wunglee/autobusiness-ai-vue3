@@ -212,8 +212,13 @@
           <el-input
               v-model="statusForm.key"
               placeholder="英文键名，如：in_progress"
+              :disabled="!!editingStatus"
               @input="handleStatusKeyInput"
           />
+          <!-- 编辑模式禁改 key:既有转换规则引用旧 key,改了会变孤儿 -->
+          <div v-if="editingStatus" class="key-hint" style="font-size: 12px; color: #909399; margin-top: 4px;">
+            编辑模式下键名不可修改（已有转换规则引用它）
+          </div>
         </el-form-item>
         <el-form-item label="状态类型">
           <el-radio-group v-model="statusForm.type">

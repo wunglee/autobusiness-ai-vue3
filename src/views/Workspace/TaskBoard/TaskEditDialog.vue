@@ -527,20 +527,15 @@ const handleConfirm = async () => {
   try {
     submitting.value = true
 
-    // 构造更新数据
+    // 构造更新数据;成功提示由父组件在真实落库后发出
     const updatedTask = {
       ...props.task,
       ...form.value,
       updatedAt: new Date()
     }
 
-    // 模拟提交延迟
-    await new Promise(resolve => setTimeout(resolve, 500))
-
     emit('confirm', updatedTask)
     visible.value = false
-
-    ElMessage.success('任务更新成功')
   } catch (error) {
     ElMessage.error('保存失败，请重试')
   } finally {

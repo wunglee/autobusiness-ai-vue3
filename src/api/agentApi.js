@@ -10,7 +10,7 @@ export const agentApi = {
 
   async create({ name, categoryId }) {
     return agents.create({
-      id: `agent-${Date.now()}`,
+      id: `agent-${crypto.randomUUID()}`,
       name,
       categoryId,
       description: '',
@@ -45,7 +45,7 @@ export const agentApi = {
   async removeCategory(id) {
     const list = await agents.list()
     for (const agent of list) {
-      if (agent.categoryId === id) {
+      if (String(agent.categoryId) === String(id)) {
         await agents.remove(agent.id)
       }
     }

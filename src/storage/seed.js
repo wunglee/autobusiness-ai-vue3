@@ -27,6 +27,9 @@ const DEMO_FILES = [
   }
 ]
 
+/** 每个工作区独立的文件树副本(共享引用会让直接使用 createSeedData() 的测试互相污染) */
+const demoFiles = () => JSON.parse(JSON.stringify(DEMO_FILES))
+
 const WELCOME_MESSAGE = (workspaceId) => ({
   id: `welcome-${workspaceId}`,
   workspaceId,
@@ -52,7 +55,7 @@ export function createSeedData() {
         taskCount: 12, agentCount: 3, fileCount: 28,
         updateTime: '2 小时前',
         color: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-        files: DEMO_FILES
+        files: demoFiles()
       },
       {
         id: 2, name: '醒客智能体', categoryId: 1, type: 'private',
@@ -61,7 +64,7 @@ export function createSeedData() {
         taskCount: 8, agentCount: 5, fileCount: 15,
         updateTime: '30 分钟前',
         color: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
-        files: DEMO_FILES
+        files: demoFiles()
       },
       {
         id: 3, name: '数据分析平台', categoryId: 2, type: 'public',
@@ -70,7 +73,7 @@ export function createSeedData() {
         taskCount: 5, agentCount: 2, fileCount: 10,
         updateTime: '1 天前',
         color: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
-        files: DEMO_FILES
+        files: demoFiles()
       },
       {
         id: 4, name: 'API 文档管理', categoryId: 2, type: 'public',
@@ -79,7 +82,7 @@ export function createSeedData() {
         taskCount: 3, agentCount: 1, fileCount: 6,
         updateTime: '3 天前',
         color: 'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)',
-        files: DEMO_FILES
+        files: demoFiles()
       },
       {
         id: 5, name: '旧版后台系统', categoryId: 3, type: 'public',
@@ -88,7 +91,7 @@ export function createSeedData() {
         taskCount: 20, agentCount: 4, fileCount: 56,
         updateTime: '2 周前',
         color: 'linear-gradient(135deg, #a8a8a8 0%, #c0c0c0 100%)',
-        files: DEMO_FILES
+        files: demoFiles()
       }
     ],
 
@@ -242,7 +245,7 @@ export function createSeedData() {
         id: '2', workspaceId: 1,
         title: '用户注册功能', typeId: '1', parentId: '1',
         status: 'completed', assignee: 'agent-002',
-        progress: 80, budget: 15000, remainingBudget: 3000,
+        progress: 100, budget: 15000, remainingBudget: 3000,
         description: '实现用户注册功能，包含邮箱验证、手机验证等',
         attributes: {},
         level: 1, path: '1.2', hasChildren: true,

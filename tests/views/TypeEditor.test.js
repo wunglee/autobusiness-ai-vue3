@@ -75,7 +75,8 @@ describe('TypeEditor 渲染', () => {
 })
 
 describe('TypeEditor 保存校验', () => {
-  const clickSave = (w) => w.findAll('.editor-actions button')[1].trigger('click')
+  const clickSave = (w) =>
+    w.findAll('.editor-actions button').find(b => b.text().includes('保存')).trigger('click')
 
   test('名称为空时警告', async () => {
     const wrapper = mountEditor(makeType({ name: ' ' }))
@@ -149,14 +150,14 @@ describe('TypeEditor 图标选择器', () => {
     await wrapper.findAll('.icon-input button')[0].trigger('click')
     await flushAsync()
 
-    const icons = wrapper.findAll('.icon-item')
-    expect(icons.length).toBeGreaterThan(10)
-    await icons[5].trigger('click')
+    // 按字符选图标,不依赖图标表顺序
+    const target = wrapper.findAll('.icon-item').find(i => i.text() === '🎯')
+    await target.trigger('click')
     await wrapper.findAll('.el-dialog__footer button').at(-1).trigger('click')
     await flushAsync()
 
     const updates = wrapper.emitted('update')
-    expect(updates.at(-1)[0].icon).toBe(icons[5].text())
+    expect(updates.at(-1)[0].icon).toBe('🎯')
   })
 })
 
@@ -168,7 +169,7 @@ describe('TypeEditor 子任务限制', () => {
 
   test('渲染全部类型,自身带标记', async () => {
     const wrapper = mountEditor(makeType(), ALL)
-    await wrapper.findAll('.el-tabs__item')[3].trigger('click')
+    await wrapper.findAll('.el-tabs__item').find(t => t.text().includes('子任务限制')).trigger('click')
     await flushAsync()
 
     const text = wrapper.text()
@@ -178,7 +179,7 @@ describe('TypeEditor 子任务限制', () => {
 
   test('无可用类型时显示空态', async () => {
     const wrapper = mountEditor(makeType(), [])
-    await wrapper.findAll('.el-tabs__item')[3].trigger('click')
+    await wrapper.findAll('.el-tabs__item').find(t => t.text().includes('子任务限制')).trigger('click')
     await flushAsync()
 
     expect(wrapper.text()).toContain('没有可用的任务类型')
@@ -186,7 +187,7 @@ describe('TypeEditor 子任务限制', () => {
 
   test('勾选子任务类型触发 emit', async () => {
     const wrapper = mountEditor(makeType(), ALL)
-    await wrapper.findAll('.el-tabs__item')[3].trigger('click')
+    await wrapper.findAll('.el-tabs__item').find(t => t.text().includes('子任务限制')).trigger('click')
     await flushAsync()
 
     await wrapper.find('.child-type-grid input[type="checkbox"]').setValue(true)

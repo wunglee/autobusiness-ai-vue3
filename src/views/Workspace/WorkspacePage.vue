@@ -56,9 +56,10 @@
       </div>
     </div>
 
-    <!-- 智能体团队群聊面板 -->
+    <!-- 智能体团队群聊面板(:key 保证切换工作区时聊天窗整体重建,消息不串台) -->
     <AgentTeamChat
         v-if="showAgentTeamChat"
+        :key="route.params.id"
         :workspace-id="route.params.id"
         @minimize="handleMinimizeAgentTeam"
     />
@@ -128,62 +129,99 @@ function handleEditWorkspace() {
 
 async function saveWorkspace(formData) {
   if (currentWorkspace.value) {
-    const updated = await workspaceApi.update(currentWorkspace.value.id, {
-      name: formData.name,
-      description: formData.description
-    })
-    if (!updated) {
-      ElMessage.error('保存失败：工作空间不存在')
-    } else {
-      ElMessage.success('空间设置已更新')
+    try {
+      // 弹窗里所有可编辑字段都要持久化,不能存一半丢一半
+      const updated = await workspaceApi.update(currentWorkspace.value.id, {
+        name: formData.name,
+        description: formData.description,
+        selectedFileSets: formData.selectedFileSets,
+        selectedDatasources: formData.selectedDatasources,
+        selectedAgents: formData.selectedAgents
+      })
+      if (!updated) {
+        ElMessage.error('保存失败：工作空间不存在')
+      } else {
+        currentWorkspace.value = updated // 回写,顶栏名称立即生效
+        ElMessage.success('空间设置已更新')
+        showConfigDialog.value = false // 只有成功才关弹窗
+      }
+    } catch (e) {
+      ElMessage.error('保存失败，请重试')
     }
+    return
   }
   showConfigDialog.value = false
 }
 
 // ======= 文件操作(树操作逻辑在 workspaceApi,这里只更新展示) =======
-async function handleCreateFile(fileName) {
-  const files = await workspaceApi.addFile(currentWorkspace.value.id, fileName)
-  if (!files) {
-    ElMessage.error('创建失败：工作空间不存在')
-    return
+/** 文件操作的统一异常兜底:driver 抛错(如 STORAGE_FULL)时提示而不静默 */
+async function withFileErrorToast(fn) {
+  try {
+    await fn()
+  } catch (e) {
+    ElMessage.error('操作失败，请重试')
   }
-  currentFiles.value = files
-  ElMessage.success('文件创建成功')
+}
+
+async function handleCreateFile(fileName) {
+  await withFileErrorToast(async () => {
+    const files = await workspaceApi.addFile(currentWorkspace.value.id, fileName)
+    if (!files) {
+      ElMessage.error('创建失败：工作空间不存在')
+      return
+    }
+    currentFiles.value = files
+    ElMessage.success('文件创建成功')
+  })
 }
 
 async function handleCreateFolder(folderName) {
-  const files = await workspaceApi.addFolder(currentWorkspace.value.id, folderName)
-  if (!files) {
-    ElMessage.error('创建失败：工作空间不存在')
-    return
-  }
-  currentFiles.value = files
-  ElMessage.success('文件夹创建成功')
+  await withFileErrorToast(async () => {
+    const files = await workspaceApi.addFolder(currentWorkspace.value.id, folderName)
+    if (!files) {
+      ElMessage.error('创建失败：工作空间不存在')
+      return
+    }
+    currentFiles.value = files
+    ElMessage.success('文件夹创建成功')
+  })
 }
 
 async function handleRenameFile({ newName, ...file }) {
-  const files = await workspaceApi.renameFile(currentWorkspace.value.id, file.id, newName)
-  if (files) {
+  await withFileErrorToast(async () => {
+    const files = await workspaceApi.renameFile(currentWorkspace.value.id, file.id, newName)
+    if (!files) {
+      ElMessage.error('重命名失败：文件不存在')
+      return
+    }
     currentFiles.value = files
     ElMessage.success('重命名成功')
-  }
+  })
 }
 
 async function handleDeleteFile(file) {
-  const files = await workspaceApi.deleteFile(currentWorkspace.value.id, file.id)
-  if (files) {
+  await withFileErrorToast(async () => {
+    const files = await workspaceApi.deleteFile(currentWorkspace.value.id, file.id)
+    if (!files) {
+      ElMessage.error('删除失败：工作空间不存在')
+      return
+    }
     currentFiles.value = files
     ElMessage.success('删除成功')
-  }
+  })
 }
 
 async function handleSaveContent({ fileId, content }) {
-  const files = await workspaceApi.saveFileContent(currentWorkspace.value.id, fileId, content)
-  if (files) {
+  await withFileErrorToast(async () => {
+    const files = await workspaceApi.saveFileContent(currentWorkspace.value.id, fileId, content)
+    // 文件已被删除时 mapTree 未命中返回 null:明确提示而不是假成功
+    if (!files) {
+      ElMessage.error('保存失败：文件已被删除')
+      return
+    }
     currentFiles.value = files
-    ElMessage.success('文件已保存')
-  }
+    // 自动保存是高频路径,成功不弹 toast 刷屏
+  })
 }
 
 // ======= 智能体团队 =======

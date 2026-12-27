@@ -42,7 +42,8 @@ describe('TransitionEditor 渲染', () => {
 
   test('起止状态不存在时标签优雅降级', () => {
     const wrapper = mountEditor(makeTransition({ fromStatus: 'ghost', toStatus: 'void' }))
-    expect(wrapper.find('.editor-header').exists()).toBe(true)
+    // 可选链渲染为空文本(text() 会 trim,所以是裸箭头,不含 undefined)
+    expect(wrapper.find('.editor-header .el-tag').text()).toBe('→')
   })
 
   test('无条件实例显示「无触发条件 - 自动触发」', () => {

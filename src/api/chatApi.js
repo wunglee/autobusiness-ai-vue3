@@ -1,19 +1,8 @@
 import { createCrud } from './crud.js'
 import { COLLECTIONS } from '@/storage/driver.js'
 
+// 写并发安全由 crud 的写队列统一承担(见 crud.js)
 const messages = createCrud(COLLECTIONS.CHAT_MESSAGES)
-
-/**
- * 写操作串行化:当前驱动是「整集读出→push→整集覆盖写」模型,
- * 页面不 await 的后台回复与用户连续发送会交错读写,后写覆盖先写导致丢消息。
- * 用 promise 队列把写操作串起来(换 httpDriver 后可移除)。
- */
-let writeQueue = Promise.resolve()
-const enqueueWrite = (fn) => {
-  const p = writeQueue.then(fn)
-  writeQueue = p.catch(() => {}) // 队列本身不失败,错误随 p 返回给调用方
-  return p
-}
 
 export const chatApi = {
   /** 某工作区的聊天记录 */
@@ -27,13 +16,13 @@ export const chatApi = {
    * @returns {Promise<Object>} 用户消息对象
    */
   async sendMessage(workspaceId, { text, mentions = [] }) {
-    return enqueueWrite(() => messages.create({
+    return messages.create({
       workspaceId,
       role: 'user',
       content: text,
       mentions: mentions.map(a => ({ id: a.id, name: a.name })),
       timestamp: new Date().toISOString()
-    }))
+    })
   },
 
   /**
@@ -44,25 +33,25 @@ export const chatApi = {
    */
   async generateReplies(workspaceId, mentions, onReply) {
     if (!mentions.length) {
-      const tip = await enqueueWrite(() => messages.create({
+      const tip = await messages.create({
         workspaceId,
         role: 'agent',
         agentName: '系统',
         content: '请使用 @ 提及至少一个智能体，否则无人处理您的消息',
         timestamp: new Date().toISOString()
-      }))
+      })
       onReply?.(tip)
       return
     }
 
     for (const agent of mentions) {
-      const reply = await enqueueWrite(() => messages.create({
+      const reply = await messages.create({
         workspaceId,
         role: 'agent',
         agentName: agent.name,
         content: `收到您的消息，我是${agent.name}，正在为您处理...`,
         timestamp: new Date().toISOString()
-      }))
+      })
       onReply?.(reply)
     }
   }

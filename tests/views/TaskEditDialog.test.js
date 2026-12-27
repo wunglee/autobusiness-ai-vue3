@@ -180,15 +180,12 @@ describe('TaskEditDialog 表单操作', () => {
     expect(requiredLabels).toContain('工时') // 自定义属性 required 规则
   })
 
-  test('合法修改后确认:emit confirm,关闭并提示成功', async () => {
+  test('合法修改后确认:emit confirm,弹窗关闭(成功提示由父组件落库后发)', async () => {
     const wrapper = await mountDialog()
     await wrapper.find('input[placeholder="请输入任务标题"]').setValue('实现登录(重构)')
     await wrapper.findAll('.dialog-footer button').at(-1).trigger('click')
-    // handleConfirm 内有 500ms 模拟延迟
-    await new Promise(r => setTimeout(r, 600))
     await flushAsync()
 
-    expect(ElMessage.success).toHaveBeenCalledWith('任务更新成功')
     const confirmed = wrapper.emitted('confirm')
     expect(confirmed).toBeTruthy()
     expect(confirmed[0][0].title).toBe('实现登录(重构)')

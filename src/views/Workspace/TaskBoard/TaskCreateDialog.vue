@@ -454,13 +454,9 @@ const handleConfirm = async () => {
       remainingBudget: form.value.budget
     }
 
-    // 模拟提交延迟
-    await new Promise(resolve => setTimeout(resolve, 500))
-
+    // 成功提示由父组件在真实落库后发出(避免假成功/双重提示)
     emit('confirm', taskData)
     visible.value = false
-
-    ElMessage.success('任务创建成功')
   } catch (error) {
     ElMessage.error('保存失败，请重试')
   } finally {

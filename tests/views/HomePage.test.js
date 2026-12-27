@@ -24,7 +24,7 @@ beforeEach(() => {
 describe('HomePage 首页', () => {
   test('点击「进入工作空间」跳转路由', async () => {
     const wrapper = mountView(HomePage)
-    await wrapper.findAll('.hero-section button')[0].trigger('click')
+    await wrapper.findAll('.hero-actions button').find(b => b.text().includes('开始使用')).trigger('click')
 
     expect(pushMock).toHaveBeenCalledWith('/workspace/workspace')
   })
@@ -34,7 +34,7 @@ describe('HomePage 首页', () => {
     const wrapper = mountView(HomePage, { attachTo: document.body })
     expect(wrapper.find('.features-section').attributes('style')).toContain('display: none')
 
-    await wrapper.findAll('.hero-section button')[1].trigger('click')
+    await wrapper.findAll('.hero-actions button').find(b => b.text().includes('了解')).trigger('click')
     await flushAsync()
 
     expect(wrapper.find('.features-section').attributes('style') || '').not.toContain('display: none')

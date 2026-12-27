@@ -121,7 +121,7 @@ describe('TaskDetail 属性编辑', () => {
     expect(wrapper.emitted('update').at(-1)[0].description).toBe('新描述')
   })
 
-  test('预算使用率分档:>90 红,>70 黄,其余绿', async () => {
+  test('预算使用率超过 80% 时告警,其余不告警', async () => {
     const red = mountDetail({ task: { ...TASK(), budget: 100, remainingBudget: 5 } })
     expect(red.find('.budget-warning').exists()).toBe(true)
 

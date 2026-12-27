@@ -6,7 +6,8 @@ import { test, expect } from '@playwright/test'
  */
 test('创建工作区:名称为空被校验拦截(不弹成功、不落库)', async ({ page }) => {
   await page.goto('/workspace/workspace')
-  await page.getByRole('button', { name: '创建空间' }).click()
+  // dev server 冷启动时页面块需编译,给按钮多点余量
+  await page.getByRole('button', { name: '创建空间' }).click({ timeout: 15_000 })
 
   // 对话框打开后直接点确认(名称为空)
   const dialog = page.locator('.el-dialog')

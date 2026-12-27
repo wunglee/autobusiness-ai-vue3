@@ -16,10 +16,11 @@ export default defineConfig({
     headless: true
   },
   webServer: {
-    // 钉死端口:项目 vite 默认从 3000 起跳,StrictPort 避免端口漂移
-    command: 'npm run dev -- --port 5173 --strictPort',
+    // 用生产构建 + preview:dev server 的按需编译在冷启动时会让动态导入的
+    // 页面块超时(实测踩过),preview 直接服务构建产物,快且确定
+    command: 'npm run build && npm run preview -- --port 5173 --strictPort',
     url: 'http://localhost:5173',
     reuseExistingServer: !process.env.CI,
-    timeout: 60_000
+    timeout: 120_000
   }
 })

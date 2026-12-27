@@ -1,9 +1,20 @@
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import { resolve } from 'path'
+import AutoImport from 'unplugin-auto-import/vite'
+import Components from 'unplugin-vue-components/vite'
+import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 
-export default defineConfig({
-  plugins: [vue()],
+// mode === 'test'(vitest)时不启用按需引入——测试经 mountView 全量注册,
+// 两种解析方式并存会互相干扰;构建/开发时才按需打包
+export default defineConfig(({ mode }) => ({
+  plugins: [
+    vue(),
+    ...(mode === 'test' ? [] : [
+      AutoImport({ resolvers: [ElementPlusResolver()] }),
+      Components({ resolvers: [ElementPlusResolver()] })
+    ])
+  ],
   test: {
     environment: 'jsdom',
     setupFiles: ['tests/setup.js'],
@@ -28,4 +39,4 @@ export default defineConfig({
     outDir: 'dist',
     assetsDir: 'assets'
   }
-})
+}))

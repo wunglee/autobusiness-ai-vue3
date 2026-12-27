@@ -1,12 +1,14 @@
 import WorkspaceLayout from '@/layouts/WorkspaceLayout.vue'
 import HomePage from '@/views/HomePage.vue'
-import WorkspaceHomePage from '@/views/Workspace/WorkspaceHomePage.vue'
-import WorkspacePage from '@/views/Workspace/WorkspacePage.vue'
-import AgentConfigPage from '@/views/AgentConfig/AgentConfigPage.vue'
-import McpPage from '@/views/Mcp/McpPage.vue'
-import LlmPage from '@/views/LLM/LlmPage.vue'
-import DataSourcePage from '@/views/DataSources/DataSourcePage.vue'
-import FileSetPage from '@/views/FileSet/FileSetPage.vue'
+
+// 路由级代码分割:各页面按需加载,首屏只带 Home + Layout
+const WorkspaceHomePage = () => import('@/views/Workspace/WorkspaceHomePage.vue')
+const WorkspacePage = () => import('@/views/Workspace/WorkspacePage.vue')
+const AgentConfigPage = () => import('@/views/AgentConfig/AgentConfigPage.vue')
+const McpPage = () => import('@/views/Mcp/McpPage.vue')
+const LlmPage = () => import('@/views/LLM/LlmPage.vue')
+const DataSourcePage = () => import('@/views/DataSources/DataSourcePage.vue')
+const FileSetPage = () => import('@/views/FileSet/FileSetPage.vue')
 
 const routes = [
   {

@@ -20,7 +20,8 @@ test('进入工作区详情,任务看板加载种子任务', async ({ page }) =>
   await page.goto('/workspace/workspace')
   await page.getByText('私域项目').click()
 
-  await expect(page).toHaveURL(/\/workspace\/workspace\/1/)
+  // dev server 冷启动时动态导入的页面块需要编译,给足余量
+  await expect(page).toHaveURL(/\/workspace\/workspace\/1/, { timeout: 15_000 })
   // 任务树渲染种子任务(.task-title 限定,避开面包屑/详情里的同名文本)
   await expect(page.locator('.task-title').first()).toContainText('用户管理系统')
 })

@@ -430,10 +430,6 @@ const needsOptions = computed(() => {
   return ['select', 'multiselect', 'radio', 'checkbox'].includes(localAttribute.value.type || '')
 })
 
-const hasValidationOptions = computed(() => {
-  return !['user_select', 'agent_select', 'status_select'].includes(localAttribute.value.type || '')
-})
-
 // 获取默认配置
 const getDefaultConfig = (type) => {
   const configs = {

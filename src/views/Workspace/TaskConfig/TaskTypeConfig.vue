@@ -52,6 +52,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { isCancelError } from '@/components/isCancelError.js'
 import { Setting } from '@element-plus/icons-vue'
 import TypeList from './TypeList.vue'
 import TypeEditor from './TypeEditor.vue'
@@ -142,8 +143,9 @@ const handleDeleteType = async (typeId) => {
 
       ElMessage.success('任务类型已删除')
     }
-  } catch {
-    // 用户取消删除
+  } catch (e) {
+    if (isCancelError(e)) return // 用户取消删除
+    ElMessage.error('删除失败，请重试')
   }
 }
 
@@ -166,14 +168,14 @@ const handleReset = async () => {
         { type: 'warning' }
     )
 
-    // 重新加载初始数据
-    loadTaskTypes()
+    // 重新加载初始数据(必须 await,失败时不弹假成功)
+    await loadTaskTypes()
     ElMessage.success('配置已重置')
-  } catch {
-    // 用户取消重置
+  } catch (e) {
+    if (isCancelError(e)) return // 用户取消重置
+    ElMessage.error('重置失败，请重试')
   }
 }
-
 const handleSaveAll = async () => {
   saving.value = true
 

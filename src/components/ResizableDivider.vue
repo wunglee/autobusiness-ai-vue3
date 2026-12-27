@@ -2,6 +2,8 @@
   <div class="resizable-divider" @mousedown="startDrag"></div>
 </template>
 <script setup>
+import { onUnmounted } from 'vue'
+
 const emit = defineEmits(['drag'])
 let startX
 function startDrag(e) {
@@ -17,6 +19,8 @@ function mouseUp() {
   document.removeEventListener('mousemove', mouseMove)
   document.removeEventListener('mouseup', mouseUp)
 }
+// 拖拽途中组件被卸载也要摘掉全局监听,防止泄漏
+onUnmounted(mouseUp)
 </script>
 <style scoped>
 .resizable-divider {

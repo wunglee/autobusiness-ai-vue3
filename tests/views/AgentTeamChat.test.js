@@ -81,8 +81,10 @@ describe('AgentTeamChat 发送消息', () => {
     expect(sendButton(wrapper).attributes('disabled')).toBeDefined()
 
     const saved = storage.__peek('chatMessages')
-    expect(saved).toHaveLength(3) // 2 条欢迎消息 + 1 条用户消息
+    // 2 条欢迎消息 + 1 条用户消息 + 1 条系统提示(未 @ 任何人)
+    expect(saved).toHaveLength(4)
     expect(saved[2]).toMatchObject({ workspaceId: 1, role: 'user', content: '帮我看下这个需求', mentions: [] })
+    expect(saved[3]).toMatchObject({ role: 'agent', agentName: '系统' })
   })
 
   test('回车键触发发送', async () => {
@@ -92,7 +94,7 @@ describe('AgentTeamChat 发送消息', () => {
     await flushAsync()
 
     expect(wrapper.find('.user-message').text()).toContain('回车发送的内容')
-    expect(storage.__peek('chatMessages')).toHaveLength(3)
+    expect(storage.__peek('chatMessages')).toHaveLength(4)
   })
 
   test('空内容回车不发送(提取逻辑守卫分支)', async () => {
@@ -191,103 +193,54 @@ describe('AgentTeamChat 窗口控制', () => {
   })
 })
 
-describe('AgentTeamChat 窗口拖拽与缩放', () => {
-  const dragHeader = async (wrapper, fromX, fromY) => {
-    await wrapper.find('.chat-header').trigger('mousedown', { clientX: fromX, clientY: fromY })
-  }
+describe('AgentTeamChat 窗口拖拽与缩放(接线层)', () => {
+  // 位置/钳制/八向缩放的数值细节由 tests/components/useFloatingWindow.test.ts 覆盖,
+  // 这里只验证组件到组合式函数的接线
 
-  test('拖动标题栏移动窗口并钳制在视口内', async () => {
+  test('渲染 8 个缩放手柄,拖动标题栏会移动窗口', async () => {
     const wrapper = await mountChat()
-    const chat = wrapper.find('.agent-team-chat')
-    // 初始 x = innerWidth(1024) - 600 = 424, y = 100
-    expect(chat.attributes('style')).toContain('left: 424px')
+    expect(wrapper.findAll('.resize-handle')).toHaveLength(8)
 
-    await dragHeader(wrapper, 500, 150)
+    const before = wrapper.find('.agent-team-chat').attributes('style')
+    await wrapper.find('.chat-header').trigger('mousedown', { clientX: 500, clientY: 150 })
     document.dispatchEvent(new MouseEvent('mousemove', { clientX: 560, clientY: 180 }))
-    await flushAsync()
-    expect(chat.attributes('style')).toContain('left: 484px')
-    expect(chat.attributes('style')).toContain('top: 130px')
-
-    // 拖出右边界 → 钳制到 1024-500=524;拖出上边界 → 钳制到 64
-    document.dispatchEvent(new MouseEvent('mousemove', { clientX: 5000, clientY: -500 }))
-    await flushAsync()
-    expect(chat.attributes('style')).toContain('left: 524px')
-    expect(chat.attributes('style')).toContain('top: 64px')
-
     document.dispatchEvent(new MouseEvent('mouseup'))
-    // 停止后不再响应
-    document.dispatchEvent(new MouseEvent('mousemove', { clientX: 100, clientY: 100 }))
     await flushAsync()
-    expect(chat.attributes('style')).toContain('left: 524px')
+
+    expect(wrapper.find('.agent-team-chat').attributes('style')).not.toBe(before)
   })
 
-  test('最大化状态下拖拽被忽略', async () => {
+  test('最大化时拖拽被忽略', async () => {
     const wrapper = await mountChat()
     await wrapper.find('.control-btn.maximize').trigger('click')
-    await dragHeader(wrapper, 500, 150)
+    const before = wrapper.find('.agent-team-chat').attributes('style')
+
+    await wrapper.find('.chat-header').trigger('mousedown', { clientX: 500, clientY: 150 })
     document.dispatchEvent(new MouseEvent('mousemove', { clientX: 560, clientY: 180 }))
     await flushAsync()
 
-    expect(wrapper.find('.agent-team-chat').attributes('style')).toContain('top: 64px')
-    expect(wrapper.find('.agent-team-chat').attributes('style')).not.toContain('left: 484px')
+    expect(wrapper.find('.agent-team-chat').attributes('style')).toBe(before)
+  })
+
+  test('拖动手柄会改变窗口尺寸', async () => {
+    const wrapper = await mountChat()
+    const before = wrapper.find('.agent-team-chat').attributes('style')
+
+    await wrapper.find('.resize-handle.resize-e').trigger('mousedown', { clientX: 924 })
+    document.dispatchEvent(new MouseEvent('mousemove', { clientX: 1024 }))
+    document.dispatchEvent(new MouseEvent('mouseup'))
+    await flushAsync()
+
+    expect(wrapper.find('.agent-team-chat').attributes('style')).not.toBe(before)
   })
 
   test('从窗口控制按钮按下不触发拖拽', async () => {
     const wrapper = await mountChat()
+    const before = wrapper.find('.agent-team-chat').attributes('style')
     await wrapper.find('.control-btn.minimize').trigger('mousedown', { clientX: 10, clientY: 10 })
     document.dispatchEvent(new MouseEvent('mousemove', { clientX: 500, clientY: 500 }))
     await flushAsync()
-    expect(wrapper.find('.agent-team-chat').attributes('style')).toContain('left: 424px')
-  })
-
-  test('向东拖宽,向西拖到最小宽度后钳制', async () => {
-    const wrapper = await mountChat()
-    const chat = wrapper.find('.agent-team-chat')
-
-    await wrapper.find('.resize-handle.resize-e').trigger('mousedown', { clientX: 924 })
-    document.dispatchEvent(new MouseEvent('mousemove', { clientX: 1024 }))
-    await flushAsync()
-    expect(chat.attributes('style')).toContain('width: 600px')
-    document.dispatchEvent(new MouseEvent('mouseup'))
-
-    await wrapper.find('.resize-handle.resize-e').trigger('mousedown', { clientX: 924 })
-    document.dispatchEvent(new MouseEvent('mousemove', { clientX: 100 }))
-    await flushAsync()
-    expect(chat.attributes('style')).toContain('width: 400px') // 最小宽度钳制
-    document.dispatchEvent(new MouseEvent('mouseup'))
-  })
-
-  test('向西拖动手柄同时改宽度与 x 坐标', async () => {
-    const wrapper = await mountChat()
-    await wrapper.find('.resize-handle.resize-w').trigger('mousedown', { clientX: 424 })
-    document.dispatchEvent(new MouseEvent('mousemove', { clientX: 374 }))
-    await flushAsync()
-
-    const style = wrapper.find('.agent-team-chat').attributes('style')
-    expect(style).toContain('width: 550px')
-    expect(style).toContain('left: 374px')
-    document.dispatchEvent(new MouseEvent('mouseup'))
-  })
-
-  test('东南角同时改宽高;西北角同时改 x/y/宽/高', async () => {
-    const wrapper = await mountChat()
-    await wrapper.find('.resize-handle.resize-se').trigger('mousedown', { clientX: 924, clientY: 700 })
-    document.dispatchEvent(new MouseEvent('mousemove', { clientX: 974, clientY: 750 }))
-    await flushAsync()
-    let style = wrapper.find('.agent-team-chat').attributes('style')
-    expect(style).toContain('width: 550px')
-    expect(style).toContain('height: 650px')
-    document.dispatchEvent(new MouseEvent('mouseup'))
-
-    await wrapper.find('.resize-handle.resize-nw').trigger('mousedown', { clientX: 424, clientY: 100 })
-    document.dispatchEvent(new MouseEvent('mousemove', { clientX: 394, clientY: 70 }))
-    await flushAsync()
-    style = wrapper.find('.agent-team-chat').attributes('style')
-    expect(style).toContain('width: 580px')
-    expect(style).toContain('left: 394px')
-    expect(style).toContain('height: 680px')
-    expect(style).toContain('top: 70px')
-    document.dispatchEvent(new MouseEvent('mouseup'))
+    expect(wrapper.find('.agent-team-chat').attributes('style')).toBe(before)
   })
 })
 
@@ -376,7 +329,8 @@ describe('AgentTeamChat @提及流程', () => {
     await wrapper.find('.mention-item').trigger('click')
     await flushAsync()
 
-    wrapper.find('.agent-icon-button').element.click() // onclick 是原生赋值,直接原生派发
+    // 工具图标的监听由 mentionUtils.createMentionButton 用 addEventListener 绑定,真实 click 派发即可
+    wrapper.find('.agent-icon-button').element.click()
     await flushAsync(6)
     // el-popover 内容 teleport 到 body
     const toolsList = document.body.querySelector('.mcp-tools-list')

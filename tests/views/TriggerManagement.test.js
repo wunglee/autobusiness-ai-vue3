@@ -14,17 +14,12 @@ vi.mock('element-plus', async (importOriginal) => {
 
 const storage = await import('@/storage/index.js')
 const { ElMessage, ElMessageBox } = await import('element-plus')
-// mountView 的 options 展开会整体覆盖合并后的 global,传 stubs 时需自带 plugins
-const { default: ElementPlus } = await import('element-plus')
 const { triggerApi } = await import('@/api')
 const { default: TriggerManagement } = await import('@/views/Workspace/TaskConfig/TriggerManagement.vue')
 
 function mountPage() {
-  // 卡片本身是普通 DOM;浮层交互一律走组件 emit,不需要打桩 teleport
-  // (stubs:{teleport:true} 会让 ElSelect/ElDropdown 浮层递归更新死循环)
-  return mountView(TriggerManagement, {
-    global: { plugins: [ElementPlus] }
-  })
+  // 卡片本身是普通 DOM;浮层交互走组件 emit(ElSelect/ElDropdown 的 popper 会 teleport)
+  return mountView(TriggerManagement)
 }
 
 /** 卡片内的操作下拉:第一张卡片 command { action, instance } */

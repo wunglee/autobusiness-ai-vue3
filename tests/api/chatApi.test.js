@@ -53,11 +53,13 @@ describe('chatApi.generateReplies(顺序生成,无需 fake timers)', () => {
     expect(await chatApi.listMessages(1)).toHaveLength(3)
   })
 
-  test('无 mentions 时不产生回复', async () => {
+  test('无 mentions 时产生系统提示回复(避免消息石沉大海)', async () => {
     const replies = []
     await chatApi.generateReplies(1, [], r => replies.push(r))
 
-    expect(replies).toHaveLength(0)
-    expect(await chatApi.listMessages(1)).toHaveLength(1) // 只有欢迎消息
+    expect(replies).toHaveLength(1)
+    expect(replies[0].agentName).toBe('系统')
+    expect(replies[0].content).toContain('请使用 @ 提及')
+    expect(await chatApi.listMessages(1)).toHaveLength(2) // 欢迎消息 + 提示
   })
 })

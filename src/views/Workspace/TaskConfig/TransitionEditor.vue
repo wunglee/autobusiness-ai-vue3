@@ -305,6 +305,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { isCancelError } from '@/components/isCancelError.js'
 import { Plus, Edit, Delete } from '@element-plus/icons-vue'
 
 // Props
@@ -514,8 +515,9 @@ const deleteTriggerInstance = async (index) => {
     localTransition.value.triggerInstances.splice(index, 1)
     handleChange()
     ElMessage.success('触发器配置已删除')
-  } catch {
-    // 用户取消删除
+  } catch (e) {
+    if (isCancelError(e)) return // 用户取消删除
+    ElMessage.error('删除失败，请重试')
   }
 }
 

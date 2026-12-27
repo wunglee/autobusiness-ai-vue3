@@ -231,6 +231,7 @@ import {
   CopyDocument
 } from '@element-plus/icons-vue'
 import { datasourceApi } from '@/api'
+import { isCancelError } from '@/components/isCancelError.js'
 
 const datasourceList = ref([])
 const selectedDatasource = ref(null)
@@ -377,11 +378,17 @@ const handleCommand = async (command, datasource) => {
       selectDatasource(datasource)
       testConnection()
       break
-    case 'duplicate':
-      await datasourceApi.copy(datasource.id)
+    case 'duplicate': {
+      const copied = await datasourceApi.copy(datasource.id)
+      if (!copied) {
+        // api 返回 null:对象已不存在,不能报假成功
+        ElMessage.error('复制失败：数据源不存在')
+        break
+      }
       await loadDatasourceList()
       ElMessage.success('数据源复制成功')
       break
+    }
     case 'delete':
       try {
         await ElMessageBox.confirm(
@@ -395,8 +402,9 @@ const handleCommand = async (command, datasource) => {
         }
         await loadDatasourceList()
         ElMessage.success('数据源删除成功')
-      } catch {
-        // 用户取消
+      } catch (e) {
+        if (isCancelError(e)) return // 用户取消
+        ElMessage.error('删除失败，请重试')
       }
       break
   }

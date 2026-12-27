@@ -196,6 +196,7 @@ import {
   Download
 } from '@element-plus/icons-vue'
 import { mcpApi } from '@/api'
+import { isCancelError } from '@/components/isCancelError.js'
 
 // 响应式数据
 const mcpServers = ref([])
@@ -327,8 +328,9 @@ const deleteServer = async (server) => {
       selectedServer.value = mcpServers.value[0] || null
     }
     ElMessage.success('服务器删除成功')
-  } catch {
-    // 用户取消
+  } catch (e) {
+    if (isCancelError(e)) return // 用户取消
+    ElMessage.error('删除失败，请重试')
   }
 }
 
@@ -339,8 +341,15 @@ const refreshServices = async () => {
 }
 
 const toggleService = async (service) => {
-  // el-switch 已翻转 enabled,这里持久化
-  await mcpApi.toggleService(service.id, service.enabled)
+  // el-switch 已翻转 enabled,这里持久化;失败时回滚开关并提示
+  try {
+    await mcpApi.toggleService(service.id, service.enabled)
+  } catch (e) {
+    service.enabled = !service.enabled
+    ElMessage.error('操作失败，请重试')
+    addLog('error', 'MCP服务启停失败')
+    return
+  }
   if(service.enabled){
     ElMessage.success('MCP客户端启动中...')
     addLog('info', 'MCP客户端启动成功')

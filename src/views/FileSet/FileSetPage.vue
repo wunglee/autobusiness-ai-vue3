@@ -194,6 +194,7 @@ import {
   View
 } from '@element-plus/icons-vue'
 import { useListFilter } from '@/components/useListFilter'
+import { isCancelError } from '@/components/isCancelError.js'
 import { filesetApi } from '@/api'
 
 // 响应式数据
@@ -289,7 +290,10 @@ const deleteFile = async (file) => {
     await filesetApi.removeFile(file.id)
     await loadFileList()
     ElMessage.success('文件删除成功')
-  } catch {}
+  } catch (e) {
+    if (isCancelError(e)) return // 用户取消
+    ElMessage.error('删除失败，请重试')
+  }
 }
 
 const deleteSelectedFiles = async () => {
@@ -303,7 +307,10 @@ const deleteSelectedFiles = async () => {
     selectedFiles.value = []
     await loadFileList()
     ElMessage.success('批量删除成功')
-  } catch {}
+  } catch (e) {
+    if (isCancelError(e)) return // 用户取消
+    ElMessage.error('删除失败，请重试')
+  }
 }
 
 // 网址相关方法
@@ -349,7 +356,10 @@ const deleteUrl = async (url) => {
     await filesetApi.removeUrl(url.id)
     await loadUrlList()
     ElMessage.success('网址删除成功')
-  } catch {}
+  } catch (e) {
+    if (isCancelError(e)) return // 用户取消
+    ElMessage.error('删除失败，请重试')
+  }
 }
 
 const deleteSelectedUrls = async () => {
@@ -363,7 +373,10 @@ const deleteSelectedUrls = async () => {
     selectedUrls.value = []
     await loadUrlList()
     ElMessage.success('批量删除成功')
-  } catch {}
+  } catch (e) {
+    if (isCancelError(e)) return // 用户取消
+    ElMessage.error('删除失败，请重试')
+  }
 }
 </script>
 

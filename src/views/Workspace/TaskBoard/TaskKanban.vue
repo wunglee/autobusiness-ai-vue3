@@ -30,6 +30,7 @@
             @task-click="handleTaskClick"
             @task-drop="handleTaskDrop"
             @status-change="handleStatusChange"
+            @add-task="handleAddTask"
         />
       </div>
     </div>
@@ -64,7 +65,7 @@ const props = defineProps({
 })
 
 // Emits
-const emit = defineEmits(['task-click', 'status-change', 'create'])
+const emit = defineEmits(['task-click', 'status-change', 'create', 'add-task'])
 
 // 计算属性
 const taskGroups = computed(() => {
@@ -110,6 +111,14 @@ const handleStatusChange = (task, newStatus) => {
 
 const handleCreateTask = (taskType) => {
   emit('create', taskType)
+}
+
+/**
+ * 列内快速添加:payload 为「状态 key(列头 + 按钮)」或「新任务草稿(快速输入框)」,
+ * 统一以 add-task 上抛,由上层决定走对话框还是直接落库
+ */
+const handleAddTask = (payload) => {
+  emit('add-task', payload)
 }
 
 const handleCreate = () => {

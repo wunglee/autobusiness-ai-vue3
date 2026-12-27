@@ -365,6 +365,7 @@ import {
   CopyDocument
 } from '@element-plus/icons-vue'
 import { llmApi } from '@/api'
+import { isCancelError } from '@/components/isCancelError.js'
 
 // 响应式数据
 const llmList = ref([])
@@ -547,8 +548,9 @@ const handleLlmCommand = async (command, llm) => {
           }
         }
         ElMessage.success('大模型配置删除成功')
-      } catch {
-        // 用户取消
+      } catch (e) {
+        if (isCancelError(e)) return // 用户取消
+        ElMessage.error('删除失败，请重试')
       }
       break
   }

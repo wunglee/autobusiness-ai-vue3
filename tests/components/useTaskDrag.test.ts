@@ -1,5 +1,9 @@
-import { describe, test, expect } from 'vitest'
+import { describe, test, expect, beforeEach } from 'vitest'
 import { useTaskDrag } from '@/views/Workspace/TaskBoard/useTaskDrag'
+
+beforeEach(() => {
+  useTaskDrag().endDrag() // 模块级单例,每个用例前复位
+})
 
 describe('useTaskDrag 拖拽共享状态', () => {
   test('startDrag 暂存任务与源状态,endDrag 清空', () => {
@@ -19,6 +23,5 @@ describe('useTaskDrag 拖拽共享状态', () => {
     const b = useTaskDrag()
     a.startDrag({ id: 't2' }, 'doing')
     expect(b.dragData.value.sourceStatus).toBe('doing')
-    a.endDrag()
   })
 })

@@ -354,10 +354,17 @@ const sendMessage = async () => {
   const content = extractMessageContent()
   if (!content.text.trim() && content.mentions.length === 0) return
 
-  const userMessage = await chatApi.sendMessage(props.workspaceId, {
-    text: content.text,
-    mentions: content.mentions
-  })
+  let userMessage
+  try {
+    userMessage = await chatApi.sendMessage(props.workspaceId, {
+      text: content.text,
+      mentions: content.mentions
+    })
+  } catch (e) {
+    // 落库失败不能静默:输入保留,提示用户
+    ElMessage.error('发送失败，请重试')
+    return
+  }
   messages.value.push(userMessage)
 
   chatApi.generateReplies(props.workspaceId, content.mentions, (reply) => {

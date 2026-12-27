@@ -29,13 +29,26 @@ export const localDriver = {
     await delay()
     ensureSeeded()
     const raw = localStorage.getItem(key(collection))
-    return raw ? JSON.parse(raw) : []
+    if (!raw) return []
+    try {
+      return JSON.parse(raw)
+    } catch (e) {
+      // 数据损坏(手动改坏/旧版本残留):删除坏键并回退空集合,避免整站白屏
+      console.error(`[storage] 集合 ${collection} 数据损坏,已重置为空`, e)
+      localStorage.removeItem(key(collection))
+      return []
+    }
   },
 
   async saveCollection(collection, items) {
     await delay()
     ensureSeeded()
-    localStorage.setItem(key(collection), JSON.stringify(items))
+    try {
+      localStorage.setItem(key(collection), JSON.stringify(items))
+    } catch (e) {
+      // 配额超限等写入失败:抛语义化错误,调用方应捕获并提示用户
+      throw new Error('STORAGE_FULL', { cause: e })
+    }
   },
 
   async reset() {

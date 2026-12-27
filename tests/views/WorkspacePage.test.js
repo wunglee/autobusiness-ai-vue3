@@ -1,13 +1,14 @@
 import { describe, test, expect, beforeEach, vi } from 'vitest'
 import { mountView, flushAsync } from '../helpers/mountApp.js'
 
-const { mockPush, routeParams } = vi.hoisted(() => ({
+const { mockPush, mockReplace, routeParams } = vi.hoisted(() => ({
   mockPush: vi.fn(),
+  mockReplace: vi.fn(),
   routeParams: { id: '1' }
 }))
 
 vi.mock('vue-router', () => ({
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => ({ push: mockPush, replace: mockReplace }),
   useRoute: () => ({ params: routeParams })
 }))
 
@@ -23,7 +24,7 @@ vi.mock('element-plus', async (importOriginal) => {
 })
 
 const storage = await import('@/storage/index.js')
-const { default: ElementPlus, ElMessage, ElMessageBox } = await import('element-plus')
+const { ElMessage, ElMessageBox } = await import('element-plus')
 const { default: WorkspacePage } = await import('@/views/Workspace/WorkspacePage.vue')
 const { default: FileManager } = await import('@/views/Workspace/FileManager.vue')
 const { default: AgentTeamChat } = await import('@/views/Workspace/AgentTeamChat.vue')
@@ -36,10 +37,9 @@ beforeEach(async () => {
 })
 
 async function mountPage() {
-  // TaskBoard/AgentTeamChat 用 stub 屏蔽;global 里需自带 plugins(mountView 的合并会被覆盖)
+  // TaskBoard/AgentTeamChat 用 stub 屏蔽;mountView 始终含 ElementPlus 插件,只需传 stubs
   const wrapper = mountView(WorkspacePage, {
     global: {
-      plugins: [ElementPlus],
       stubs: { TaskBoard: true, AgentTeamChat: true }
     }
   })
@@ -125,7 +125,8 @@ describe('WorkspacePage 文件管理交互', () => {
   test('新增文件夹:输入名称后落库并刷新树', async () => {
     const wrapper = await mountPage()
     const fm = wrapper.findComponent(FileManager)
-    const addFolderBtn = fm.findAll('.tree-footer button')[0]
+    // 按文案选按钮,不受按钮顺序影响
+    const addFolderBtn = fm.findAll('.tree-footer button').find(b => b.text() === '新增文件夹')
     await addFolderBtn.trigger('click')
     await flushAsync()
 
@@ -134,6 +135,19 @@ describe('WorkspacePage 文件管理交互', () => {
     expect(nodeLabels(wrapper)).toContain('新名称')
     const ws = storage.__peek('workspaces').find(w => w.id === 1)
     expect(ws.files.some(f => f.name === '新名称' && f.type === 'folder')).toBe(true)
+  })
+
+  test('新建文件:输入名称后落库并提示', async () => {
+    const wrapper = await mountPage()
+    const fm = wrapper.findComponent(FileManager)
+    const addFileBtn = fm.findAll('.tree-footer button').find(b => b.text() === '新建文件')
+    await addFileBtn.trigger('click')
+    await flushAsync()
+
+    expect(ElMessageBox.prompt).toHaveBeenCalled()
+    expect(ElMessage.success).toHaveBeenCalledWith('文件创建成功')
+    const ws = storage.__peek('workspaces').find(w => w.id === 1)
+    expect(ws.files.some(f => f.name === '新名称' && f.type === 'file')).toBe(true)
   })
 
   test('重命名节点:确认后更新名称', async () => {
@@ -195,6 +209,14 @@ describe('WorkspacePage 智能体团队面板', () => {
     expect(wrapper.find('.agent-team-sidebar').exists()).toBe(true)
   })
 })
+
+  test('访问不存在的工作空间:报错并跳回列表(不伪造工作区)', async () => {
+    routeParams.id = '9999'
+    await mountPage()
+
+    expect(ElMessage.error).toHaveBeenCalledWith('工作空间不存在或已被删除')
+    expect(mockReplace).toHaveBeenCalledWith({ name: 'Workspace' })
+  })
 
 describe('WorkspacePage 空间设置', () => {
   test('打开设置对话框并确认后更新工作区', async () => {

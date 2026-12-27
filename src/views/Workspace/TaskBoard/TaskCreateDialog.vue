@@ -436,9 +436,15 @@ const handleReset = () => {
 }
 
 const handleConfirm = async () => {
+  // 校验失败与提交失败分开提示,避免误导用户改表单
   try {
     await formRef.value?.validate()
+  } catch {
+    ElMessage.error('请检查表单填写是否正确')
+    return
+  }
 
+  try {
     submitting.value = true
 
     // 构造任务数据
@@ -455,9 +461,8 @@ const handleConfirm = async () => {
     visible.value = false
 
     ElMessage.success('任务创建成功')
-
   } catch (error) {
-    ElMessage.error('请检查表单填写是否正确')
+    ElMessage.error('保存失败，请重试')
   } finally {
     submitting.value = false
   }

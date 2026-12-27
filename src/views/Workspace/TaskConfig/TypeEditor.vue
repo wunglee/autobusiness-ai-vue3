@@ -180,7 +180,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { View, Check, InfoFilled } from '@element-plus/icons-vue'
 import AttributeBuilder from './AttributeBuilder.vue'
@@ -220,11 +220,6 @@ const iconList = ref([
   '🎖️', '🏅', '🥇', '🥈', '🥉', '🎪', '🎭', '🎨', '🎬', '🎤',
   '🎧', '🎵', '🎶', '🎸', '🎹', '🎺', '🎻', '🎲', '🎯', '🎳'
 ])
-
-// 可用的子任务类型 = 全部类型(排除自身),由父组件从 api 加载后传入
-const availableChildTypes = computed(() =>
-    props.allTypes.filter(t => t.id !== props.type?.id)
-)
 
 // 方法
 const handleChange = () => {

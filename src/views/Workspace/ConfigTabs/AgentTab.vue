@@ -68,7 +68,7 @@
       </div>
     </div>
 
-    <div class="agent-transfer-buttons">
+    <div class="agent-transfer-buttons" v-if="showTransferButtons">
       <el-button
           :icon="ArrowRight"
           :disabled="leftSelectedIds.length === 0"
@@ -225,7 +225,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['update:selectedAgentList', 'save'])
+const emit = defineEmits(['update:selectedAgentList'])
 
 // 使用列表过滤 hook
 const { searchKeyword } = useListFilter()

@@ -117,6 +117,7 @@
 <script setup>
 import { ref, watch, onMounted, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { isCancelError } from '@/components/isCancelError.js'
 import { Plus, Edit, Delete, DCaret, DocumentAdd } from '@element-plus/icons-vue'
 import draggable from 'vuedraggable'
 import AttributeEditor from './AttributeEditor.vue'
@@ -291,8 +292,9 @@ const deleteAttribute = async (index) => {
     updateOrder()
     emit('update', localAttributes.value)
     ElMessage.success('属性已删除')
-  } catch {
-    // 用户取消删除
+  } catch (e) {
+    if (isCancelError(e)) return // 用户取消删除
+    ElMessage.error('删除失败，请重试')
   }
 }
 

@@ -345,6 +345,7 @@ import {
   Lock
 } from '@element-plus/icons-vue'
 import { triggerApi } from '@/api'
+import { isCancelError } from '@/components/isCancelError.js'
 
 // 响应式数据
 const searchQuery = ref('')
@@ -528,8 +529,10 @@ const deleteInstance = async (instance) => {
   } catch (error) {
     if (error?.message === 'TRIGGER_IN_USE') {
       ElMessage.warning('该触发器实例正在被使用，无法删除')
+    } else if (!isCancelError(error)) {
+      // 非取消的真实错误(存储失败等)必须提示
+      ElMessage.error('删除失败，请重试')
     }
-    // 其余为用户取消删除
   }
 }
 

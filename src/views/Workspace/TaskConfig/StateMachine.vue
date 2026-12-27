@@ -256,6 +256,7 @@
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { isCancelError } from '@/components/isCancelError.js'
 import { Plus, Refresh, Close } from '@element-plus/icons-vue'
 import StateNode from './StateNode.vue'
 import TransitionEditor from './TransitionEditor.vue'
@@ -744,8 +745,10 @@ const deleteTransitionConfirm = async (transition) => {
     )
     editingTransition.value = false
     deleteTransition(transition.id)
-  } catch {
-    // 用户取消删除
+  } catch (e) {
+    // 取消静默,真实错误必须提示
+    if (isCancelError(e)) return
+    ElMessage.error('操作失败，请重试')
   }
 }
 
@@ -799,8 +802,10 @@ const deleteStatus = async (status) => {
     }
 
     ElMessage.success('状态已删除')
-  } catch {
-    // 用户取消删除
+  } catch (e) {
+    // 取消静默,真实错误必须提示
+    if (isCancelError(e)) return
+    ElMessage.error('操作失败，请重试')
   }
 }
 
@@ -840,12 +845,6 @@ const saveStatus = () => {
   showStatusDialog.value = false
 
   ElMessage.success(editingStatus.value ? '状态已更新' : '状态已创建')
-}
-
-const updateStatus = () => {
-  if (selectedStatus.value) {
-    emit('update-statuses', localStatuses.value)
-  }
 }
 
 const selectTransition = (transitionPath) => {

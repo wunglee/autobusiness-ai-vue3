@@ -4,7 +4,7 @@ import WorkspaceHomePage from '@/views/Workspace/WorkspaceHomePage.vue'
 import WorkspacePage from '@/views/Workspace/WorkspacePage.vue'
 import AgentConfigPage from '@/views/AgentConfig/AgentConfigPage.vue'
 import McpPage from '@/views/Mcp/McpPage.vue'
-import LlmPage from '@/views/llm/LlmPage.vue'
+import LlmPage from '@/views/LLM/LlmPage.vue'
 import DataSourcePage from '@/views/DataSources/DataSourcePage.vue'
 import FileSetPage from '@/views/FileSet/FileSetPage.vue'
 
@@ -26,8 +26,7 @@ const routes = [
       {
         path: 'workspace/:id',
         name: 'WorkspaceDetail',
-        component: WorkspacePage,
-        props: true
+        component: WorkspacePage
       },
       {
         path: 'agent',
@@ -55,6 +54,11 @@ const routes = [
         component: LlmPage
       },
     ]
+  },
+  {
+    // 未匹配路由回首页(兜底,避免空白页)
+    path: '/:pathMatch(.*)*',
+    redirect: '/'
   }
 ]
 

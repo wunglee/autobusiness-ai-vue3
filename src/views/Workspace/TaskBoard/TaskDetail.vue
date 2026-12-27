@@ -193,6 +193,7 @@
             @task-click="handleChildTaskClick"
             @status-change="handleChildStatusChange"
             @create="handleCreateChild"
+            @add-task="handleCreateChild"
         />
       </div>
 
@@ -341,8 +342,9 @@ const handleDescriptionChange = () => {
   emit('update', updatedTask)
 }
 
-const handleCreateChild = () => {
-  emit('create-child', props.task)
+// payload 为空/状态 key/任务类型 → 走完整创建;为草稿对象(带 title) → 快速创建
+const handleCreateChild = (payload = null) => {
+  emit('create-child', props.task, payload)
 }
 
 const handleChildTaskClick = (childTask) => {

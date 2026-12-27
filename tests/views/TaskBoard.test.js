@@ -14,8 +14,6 @@ vi.mock('element-plus', async (importOriginal) => {
 
 const storage = await import('@/storage/index.js')
 const { ElMessage, ElMessageBox } = await import('element-plus')
-// mountView 的 options 展开会整体覆盖合并后的 global,传 stubs 时需自带 plugins
-const { default: ElementPlus } = await import('element-plus')
 const { default: TaskBoard } = await import('@/views/Workspace/TaskBoard.vue')
 
 // 子组件替身:屏蔽展示细节,只保留 props 渲染与事件出口,聚焦 TaskBoard 编排逻辑
@@ -46,10 +44,10 @@ const DialogStub = (name) => ({
 })
 
 function mountBoard(workspaceId = 1) {
+  // mountView 的 global 深合并且始终含 ElementPlus 插件,只需传 stubs
   return mountView(TaskBoard, {
     props: { workspaceId },
     global: {
-      plugins: [ElementPlus],
       stubs: {
         TaskList: TaskListStub,
         TaskDetail: TaskDetailStub,

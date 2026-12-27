@@ -106,6 +106,7 @@ import {
 
 // 导入 useResizePanel hook
 import { useResizePanel } from '@/components/useResizePanel'
+import { isCancelError } from '@/components/isCancelError.js'
 import { taskApi, taskTypeApi } from '@/api'
 
 // 组件导入
@@ -228,7 +229,19 @@ const handleCreateTask = (parentTask = null) => {
   showCreateDialog.value = true
 }
 
-const handleCreateChildTask = (parentTask) => {
+const handleCreateChildTask = async (parentTask, payload = null) => {
+  // 看板列内快速添加:草稿带标题,直接落库
+  if (payload && typeof payload === 'object' && payload.title) {
+    await taskApi.create({
+      ...payload,
+      parentId: parentTask.id,
+      workspaceId: Number(props.workspaceId) || props.workspaceId
+    })
+    await loadTasks()
+    ElMessage.success('任务已创建')
+    return
+  }
+  // 其余入口(空态按钮/列头 +/组头添加)走完整对话框
   handleCreateTask(parentTask)
 }
 
@@ -255,8 +268,9 @@ const handleDeleteTask = async (task) => {
 
     await loadTasks()
     ElMessage.success('任务已删除')
-  } catch {
-    // 用户取消删除
+  } catch (e) {
+    if (isCancelError(e)) return // 用户取消删除
+    ElMessage.error('删除失败，请重试')
   }
 }
 

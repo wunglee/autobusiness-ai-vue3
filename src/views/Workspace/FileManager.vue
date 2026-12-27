@@ -55,6 +55,7 @@
 
 
         <div class="tree-footer">
+          <el-button size="small" :icon="Document" @click="createFile">新建文件</el-button>
           <el-button size="small" :icon="FolderAdd" @click="createFolder">新增文件夹</el-button>
           <el-button size="small" :icon="Upload" @click="uploadFile">上传文件</el-button>
           <el-button size="small" :icon="Download" @click="downloadFiles">下载文件</el-button>
@@ -130,14 +131,6 @@ import { useNamedEntityActions } from "@/components/useNamedEntityActions";
 
 const { handleCreate, handleRename, handleDelete } = useNamedEntityActions()
 
-// 新建
-const onCreate = async () => {
-  const name = await handleCreate({ title: '新建文件夹', inputPlaceholder: '请输入文件夹名' })
-  if (name) {
-    emit('create-folder', name)
-  }
-}
-
 // 重命名
 const onRename = async (file) => {
   const newName = await handleRename(file.name, { title: '重命名', label: '请输入新名字' })
@@ -207,17 +200,13 @@ const handleNodeClick = (data) => {
   }
 }
 
-// 上传/下载:原型阶段为占位实现(模板按钮引用的方法此前未定义,点击会抛错)
+// 上传/下载:原型阶段为占位实现
 const uploadFile = () => {
-  ElMessage.info('原型暂不支持真实上传，请使用「新建文件」')
+  ElMessage.info('上传功能开发中...')
 }
 
 const downloadFiles = () => {
-  if (currentFile.value) {
-    ElMessage.success(`开始下载: ${currentFile.value.name}`)
-  } else {
-    ElMessage.warning('请先打开一个文件')
-  }
+  ElMessage.info('下载功能开发中...')
 }
 
 const openFile = (file) => {
@@ -267,18 +256,24 @@ const createFolder = async () => {
   }
 }
 
-const handleCommand = async (command, file) => {
-  switch (command) {
-    case 'rename':
-      handleRename(file)
-      break
-    case 'delete':
-      handleDelete(file)
-      break
+// 新建文件(对应 emits 的 create-file,父组件 WorkspacePage 已监听)
+const createFile = async () => {
+  try {
+    const { value: fileName } = await ElMessageBox.prompt(
+        '请输入文件名',
+        '新建文件',
+        {
+          confirmButtonText: '确定',
+          cancelButtonText: '取消',
+          inputPattern: /^[\w\-. ]+$/,
+          inputErrorMessage: '文件名格式不正确'
+        }
+    )
+    emit('create-file', fileName)
+  } catch {
+    // 用户取消
   }
 }
-
-
 
 const handleContentChange = () => {
   if (currentFile.value) {

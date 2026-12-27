@@ -48,7 +48,7 @@ export const taskApi = {
     if (!task) return null
 
     const type = await taskTypes.get(task.typeId)
-    const statusConfig = type?.statuses.find(s => s.key === newStatus)
+    const statusConfig = type?.statuses?.find(s => s.key === newStatus)
 
     const patch = { status: newStatus }
     if (statusConfig && (statusConfig.label.includes('完成') || statusConfig.label.includes('通过'))) {

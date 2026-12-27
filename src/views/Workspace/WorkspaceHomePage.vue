@@ -206,6 +206,7 @@ import {
 import { useNamedEntityActions } from '@/components/useNamedEntityActions'
 import WorkspaceConfigDialog from '@/views/Workspace/WorkspaceConfigDialog.vue'
 import { workspaceApi } from '@/api'
+import { isCancelError } from '@/components/isCancelError.js'
 
 const router = useRouter()
 const { handleCreate, handleRename, handleDelete } = useNamedEntityActions()
@@ -322,7 +323,11 @@ async function handleWorkspaceCommand(cmd, ws) {
     editingWorkspace.value = ws
     showConfigDialog.value = true
   } else if (cmd === 'duplicate') {
-    await workspaceApi.duplicate(ws.id)
+    const copied = await workspaceApi.duplicate(ws.id)
+    if (!copied) {
+      ElMessage.error('复制失败：工作空间不存在')
+      return
+    }
     await loadData()
     ElMessage.success('工作空间已复制')
   } else if (cmd === 'delete') {
@@ -334,7 +339,10 @@ async function handleWorkspaceCommand(cmd, ws) {
       await workspaceApi.remove(ws.id)
       await loadData()
       ElMessage.success('工作空间已删除')
-    }).catch(() => {})
+    }).catch((e) => {
+      if (isCancelError(e)) return // 用户取消
+      ElMessage.error('删除失败，请重试')
+    })
   }
 }
 

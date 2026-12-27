@@ -27,8 +27,6 @@ const props = defineProps({
     required: true
   }
 })
-
-const emit = defineEmits(['update:form'])
 </script>
 
 <style scoped>

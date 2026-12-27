@@ -106,10 +106,14 @@ watch(() => route.params.id, (newId) => {
 
 async function loadWorkspace(id) {
   const ws = await workspaceApi.get(id)
-  currentWorkspace.value = ws || {
-    id, name: '工作空间', icon: '📁', description: ''
+  if (!ws) {
+    // 不伪造工作区:404 语义要明确失败并跳回列表,否则后续编辑会静默丢失
+    ElMessage.error('工作空间不存在或已被删除')
+    router.replace({ name: 'Workspace' })
+    return
   }
-  currentFiles.value = ws?.files || []
+  currentWorkspace.value = ws
+  currentFiles.value = ws.files || []
 }
 
 // ======= 导航 =======
@@ -124,11 +128,15 @@ function handleEditWorkspace() {
 
 async function saveWorkspace(formData) {
   if (currentWorkspace.value) {
-    await workspaceApi.update(currentWorkspace.value.id, {
+    const updated = await workspaceApi.update(currentWorkspace.value.id, {
       name: formData.name,
       description: formData.description
     })
-    ElMessage.success('空间设置已更新')
+    if (!updated) {
+      ElMessage.error('保存失败：工作空间不存在')
+    } else {
+      ElMessage.success('空间设置已更新')
+    }
   }
   showConfigDialog.value = false
 }
@@ -136,13 +144,21 @@ async function saveWorkspace(formData) {
 // ======= 文件操作(树操作逻辑在 workspaceApi,这里只更新展示) =======
 async function handleCreateFile(fileName) {
   const files = await workspaceApi.addFile(currentWorkspace.value.id, fileName)
-  if (files) currentFiles.value = files
+  if (!files) {
+    ElMessage.error('创建失败：工作空间不存在')
+    return
+  }
+  currentFiles.value = files
   ElMessage.success('文件创建成功')
 }
 
 async function handleCreateFolder(folderName) {
   const files = await workspaceApi.addFolder(currentWorkspace.value.id, folderName)
-  if (files) currentFiles.value = files
+  if (!files) {
+    ElMessage.error('创建失败：工作空间不存在')
+    return
+  }
+  currentFiles.value = files
   ElMessage.success('文件夹创建成功')
 }
 

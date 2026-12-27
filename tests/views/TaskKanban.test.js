@@ -70,6 +70,27 @@ describe('TaskKanban 分组渲染', () => {
     expect(wrapper.emitted('create')[0][0].id).toBe('tt1')
   })
 
+  test('列内快速添加经 TaskKanban 上抛 add-task(带草稿)', async () => {
+    const wrapper = mountKanban()
+    const column = wrapper.findAllComponents(StatusColumn)[0]
+    await column.find('.add-btn').trigger('click')
+    await flushAsync()
+    await column.find('.quick-add input').setValue('看板快建')
+    await column.findAll('.quick-add-actions button')[0].trigger('click')
+    await flushAsync()
+
+    const added = wrapper.emitted('add-task')
+    expect(added).toBeTruthy()
+    expect(added[0][0]).toMatchObject({ title: '看板快建', status: 'todo', typeId: 'tt1' })
+  })
+
+  test('列头 + 按钮经 add-task 上抛状态 key', async () => {
+    const wrapper = mountKanban()
+    await wrapper.findAllComponents(StatusColumn)[0].find('.column-header button').trigger('click')
+    await flushAsync()
+    expect(wrapper.emitted('add-task')[0][0]).toBe('todo')
+  })
+
   test('卡片点击透传 task-click', async () => {
     const wrapper = mountKanban()
     await wrapper.find('.task-card').trigger('click')

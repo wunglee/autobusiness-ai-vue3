@@ -184,6 +184,17 @@ describe('TaskDetail 子任务看板', () => {
     expect(wrapper.emitted('status-change')[0][1]).toBe('done')
   })
 
+  test('看板内快速添加:草稿随 create-child 一并上抛', async () => {
+    const wrapper = mountDetail({ childTasks: [CHILD] })
+    const kanban = wrapper.findComponent(TaskKanban)
+    kanban.vm.$emit('add-task', { title: '草稿任务', status: 'todo', typeId: 'tt1' })
+    await flushAsync()
+
+    const events = wrapper.emitted('create-child')
+    expect(events[0][0].id).toBe('t1')
+    expect(events[0][1]).toMatchObject({ title: '草稿任务' })
+  })
+
   test('props.task 变化时本地副本同步', async () => {
     const wrapper = mountDetail()
     await wrapper.setProps({ task: { ...TASK(), assignee: '李四' } })

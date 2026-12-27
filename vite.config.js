@@ -7,8 +7,9 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['tests/setup.js'],
-    // tests/e2e 是 Playwright 的领地,vitest 不收(默认 include 会误收 *.spec.ts)
-    exclude: ['tests/e2e/**', 'node_modules/**'],
+    // 显式圈定 vitest 领地:只收 tests/;e2e/ 归 Playwright
+    // (vitest 默认 include 是 **/*.spec.ts,全仓库扫描,目录隔离挡不住,必须显式 include)
+    include: ['tests/**/*.{test,spec}.{js,ts}'],
     coverage: {
       provider: 'v8',
       include: ['src/api/**', 'src/storage/**', 'src/views/**', 'src/components/**']

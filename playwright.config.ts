@@ -8,7 +8,7 @@ import { defineConfig } from '@playwright/test'
  * (localStorage 天然隔离)。
  */
 export default defineConfig({
-  testDir: './tests/e2e',
+  testDir: './e2e',
   timeout: 30_000,
   retries: 0,
   use: {

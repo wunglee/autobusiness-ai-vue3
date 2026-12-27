@@ -49,7 +49,7 @@ export function useFloatingWindow(options: FloatingWindowOptions): FloatingWindo
   const dragOffset = { x: 0, y: 0 }
   let initialPos: WindowRect = { x: 0, y: 0, width: 0, height: 0 }
 
-  const panelStyle = computed<Record<string, string>>(() => {
+  const panelStyle = computed((): Record<string, string> => {
     if (isMaximized.value) {
       return { top: `${topOffset}px`, left: '0', right: '0', bottom: '0', width: 'auto', height: 'auto' }
     }

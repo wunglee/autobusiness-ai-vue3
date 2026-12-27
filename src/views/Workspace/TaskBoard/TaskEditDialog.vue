@@ -357,7 +357,7 @@ const availableAgents = ref([])
 
 watch(() => props.modelValue, async (val) => {
   if (val) availableAgents.value = await agentApi.list()
-})
+}, { immediate: true })
 
 // 计算属性
 const availableStatuses = computed(() => {
@@ -407,16 +407,8 @@ const statusChangeWarning = computed(() => {
 })
 
 // 监听对话框显示状态
-watch(() => props.modelValue, (val) => {
-  visible.value = val
-  if (val && props.task) {
-    initForm()
-  }
-})
-
-watch(visible, (val) => {
-  emit('update:modelValue', val)
-})
+// 注意:immediate 的 watch 必须位于 initForm 声明之后(const TDZ)
+// —— 这也是「挂载即打开」曾经不回填表单的根因之一
 
 // 监听任务变化
 watch(() => props.task, (newTask) => {
@@ -448,6 +440,19 @@ const initForm = () => {
     formRef.value?.clearValidate()
   })
 }
+
+// 监听对话框显示状态(immediate: 挂载即打开也要初始化;
+// 位置必须在 initForm 声明之后,否则触发 const TDZ)
+watch(() => props.modelValue, (val) => {
+  visible.value = val
+  if (val && props.task) {
+    initForm()
+  }
+}, { immediate: true })
+
+watch(visible, (val) => {
+  emit('update:modelValue', val)
+})
 
 const getAttributeRules = (attr) => {
   const rules = []

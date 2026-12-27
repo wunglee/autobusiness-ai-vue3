@@ -1,0 +1,175 @@
+import { describe, test, expect, beforeEach, vi } from 'vitest'
+import { defineComponent } from 'vue'
+import { mount } from '@vue/test-utils'
+import { useFloatingWindow } from '@/components/useFloatingWindow'
+
+/**
+ * useFloatingWindow 依赖 onUnmounted(组件生命周期),用最小宿主组件承载;
+ * 视口取 jsdom 默认 1024x768。
+ */
+function mountWindow(options = {}) {
+  let api
+  const Host = defineComponent({
+    setup() {
+      api = useFloatingWindow({
+        initial: { x: 100, y: 100, width: 500, height: 600 },
+        ...options
+      })
+      return () => null
+    }
+  })
+  mount(Host)
+  return api
+}
+
+const move = (x, y) => document.dispatchEvent(new MouseEvent('mousemove', { clientX: x, clientY: y }))
+const up = () => document.dispatchEvent(new MouseEvent('mouseup'))
+
+describe('useFloatingWindow 样式与最大化', () => {
+  test('普通状态输出绝对定位样式', () => {
+    const win = mountWindow()
+    expect(win.panelStyle.value).toEqual({
+      left: '100px', top: '100px', width: '500px', height: '600px'
+    })
+  })
+
+  test('最大化铺满并记住位置,还原后恢复', () => {
+    const win = mountWindow()
+    win.toggleMaximize()
+    expect(win.isMaximized.value).toBe(true)
+    expect(win.panelStyle.value).toMatchObject({ top: '64px', left: '0', width: 'auto' })
+
+    win.toggleMaximize()
+    expect(win.isMaximized.value).toBe(false)
+    expect(win.panelStyle.value).toMatchObject({ left: '100px', top: '100px', width: '500px' })
+  })
+})
+
+describe('useFloatingWindow 拖拽', () => {
+  test('拖动改变位置并钳制在视口内', () => {
+    const win = mountWindow()
+    win.startDrag(new MouseEvent('mousedown', { clientX: 150, clientY: 150 }))
+    expect(win.isDragging.value).toBe(true)
+
+    move(250, 250)
+    expect(win.position.x).toBe(200) // 100 + (250-150)
+    expect(win.position.y).toBe(168) // 下边界钳制: 768-600=168
+
+    // 右边界: 1024-500=524;上边界: topOffset 64
+    move(9999, -999)
+    expect(win.position.x).toBe(524)
+    expect(win.position.y).toBe(64)
+
+    up()
+    expect(win.isDragging.value).toBe(false)
+    move(0, 0)
+    expect(win.position.x).toBe(524) // 停止后不再移动
+  })
+
+  test('最大化时拖拽被忽略', () => {
+    const win = mountWindow()
+    win.toggleMaximize()
+    win.startDrag(new MouseEvent('mousedown', { clientX: 150, clientY: 150 }))
+    expect(win.isDragging.value).toBe(false)
+  })
+
+  test('按下点在忽略选择器内时不启动拖拽', () => {
+    const win = mountWindow()
+    const controls = document.createElement('div')
+    controls.className = 'controls'
+    const btn = document.createElement('button')
+    controls.appendChild(btn)
+    document.body.appendChild(controls)
+
+    const evt = new MouseEvent('mousedown', { clientX: 0, clientY: 0 })
+    Object.defineProperty(evt, 'target', { value: btn })
+    win.startDrag(evt, '.controls')
+    expect(win.isDragging.value).toBe(false)
+    controls.remove()
+  })
+})
+
+describe('useFloatingWindow 缩放', () => {
+  test('e 方向加宽,s 方向加高,均有最小值钳制', () => {
+    const win = mountWindow({ minWidth: 400, minHeight: 300 })
+    win.startResize('e')
+    move(700, 0) // 右边缘 600 → +100
+    expect(win.position.width).toBe(600)
+    move(-9999, 0)
+    expect(win.position.width).toBe(400)
+    up()
+
+    win.startResize('s')
+    move(0, 800) // 下边缘 700 → +100
+    expect(win.position.height).toBe(700)
+    move(0, -9999)
+    expect(win.position.height).toBe(300)
+    up()
+  })
+
+  test('w 方向同时改宽与 x;n 方向同时改高与 y', () => {
+    const win = mountWindow()
+    win.startResize('w')
+    move(50, 0) // 左边缘左移 50 → 宽+50,x=50
+    expect(win.position.width).toBe(550)
+    expect(win.position.x).toBe(50)
+    up()
+
+    win.startResize('n')
+    move(0, 50)
+    expect(win.position.height).toBe(650)
+    expect(win.position.y).toBe(50)
+    up()
+  })
+
+  test('角方向组合生效(se/ne/sw/nw)', () => {
+    const win = mountWindow()
+    win.startResize('se')
+    move(700, 800)
+    expect([win.position.width, win.position.height]).toEqual([600, 700])
+    up()
+
+    win.startResize('nw')
+    move(50, 50)
+    expect([win.position.x, win.position.y, win.position.width, win.position.height])
+      .toEqual([50, 50, 650, 750])
+    up()
+
+    win.startResize('ne')
+    move(800, 100)
+    expect(win.position.width).toBe(750) // e: 800 - (50+650)
+    expect(win.position.y).toBe(100)     // n: 50 → 100 收 50
+    up()
+
+    win.startResize('sw')
+    move(0, 900)
+    expect(win.position.x).toBe(0)
+    expect(win.position.width).toBe(800) // w: 750 + (50-0)
+    up()
+  })
+
+  test('w 方向小于最小值时不改位置(只钳宽)', () => {
+    const win = mountWindow({ minWidth: 400 })
+    win.startResize('w')
+    move(9999, 0) // 算出宽度为负 → 不动 x
+    expect(win.position.x).toBe(100)
+    expect(win.position.width).toBe(500)
+    up()
+  })
+
+  test('卸载后监听清理,移动不再生效', () => {
+    let api
+    const Host = defineComponent({
+      setup() {
+        api = useFloatingWindow({ initial: { x: 0, y: 100, width: 500, height: 600 } })
+        return () => null
+      }
+    })
+    const wrapper = mount(Host)
+    api.startDrag(new MouseEvent('mousedown', { clientX: 0, clientY: 100 }))
+    wrapper.unmount()
+
+    move(500, 500)
+    expect(api.position.x).toBe(0)
+  })
+})

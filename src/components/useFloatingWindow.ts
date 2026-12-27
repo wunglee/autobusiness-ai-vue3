@@ -1,0 +1,162 @@
+import { reactive, ref, computed, onUnmounted } from 'vue'
+import type { ComputedRef, Ref } from 'vue'
+
+export interface WindowRect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export interface FloatingWindowOptions {
+  initial: WindowRect
+  minWidth?: number    // 默认 400
+  minHeight?: number   // 默认 300
+  topOffset?: number   // 最大化与拖拽时的顶部保留(如顶栏高度),默认 64
+}
+
+export interface FloatingWindow {
+  position: WindowRect
+  isMaximized: Ref<boolean>
+  isDragging: Ref<boolean>
+  isResizing: Ref<boolean>
+  panelStyle: ComputedRef<Record<string, string>>
+  toggleMaximize: () => void
+  startDrag: (e: MouseEvent, ignoreSelector?: string) => void
+  startResize: (direction: string) => void
+}
+
+/**
+ * 浮动窗口状态机:拖拽移动、八向缩放、最大化/还原。
+ * 从 AgentTeamChat 抽离 —— 组件只负责把 mousedown 事件接进来,
+ * 位置计算与 document 级监听全部由本模块承担,可在 jsdom 中独立单测。
+ */
+export function useFloatingWindow(options: FloatingWindowOptions): FloatingWindow {
+  const { minWidth = 400, minHeight = 300, topOffset = 64 } = options
+
+  const position = reactive<WindowRect>({ ...options.initial })
+  const savedPosition = reactive<WindowRect>({ x: 0, y: 0, width: 0, height: 0 })
+  const isMaximized = ref(false)
+  const isDragging = ref(false)
+  const isResizing = ref(false)
+  const resizeDirection = ref('')
+
+  const dragOffset = { x: 0, y: 0 }
+  let initialPos: WindowRect = { x: 0, y: 0, width: 0, height: 0 }
+
+  const panelStyle = computed<Record<string, string>>(() => {
+    if (isMaximized.value) {
+      return { top: `${topOffset}px`, left: '0', right: '0', bottom: '0', width: 'auto', height: 'auto' }
+    }
+    return {
+      left: `${position.x}px`,
+      top: `${position.y}px`,
+      width: `${position.width}px`,
+      height: `${position.height}px`
+    }
+  })
+
+  const toggleMaximize = () => {
+    if (!isMaximized.value) {
+      Object.assign(savedPosition, { ...position })
+    } else {
+      Object.assign(position, { ...savedPosition })
+    }
+    isMaximized.value = !isMaximized.value
+  }
+
+  // ---- 拖拽移动 ----
+
+  const handleDrag = (e: MouseEvent) => {
+    if (!isDragging.value) return
+    position.x = e.clientX - dragOffset.x
+    position.y = e.clientY - dragOffset.y
+    // 限制在视口内
+    position.x = Math.max(0, Math.min(window.innerWidth - position.width, position.x))
+    position.y = Math.max(topOffset, Math.min(window.innerHeight - position.height, position.y))
+  }
+
+  const stopDrag = () => {
+    isDragging.value = false
+    document.removeEventListener('mousemove', handleDrag)
+    document.removeEventListener('mouseup', stopDrag)
+  }
+
+  const startDrag = (e: MouseEvent, ignoreSelector?: string) => {
+    if (isMaximized.value) return
+    if (ignoreSelector && (e.target as HTMLElement).closest(ignoreSelector)) return
+
+    isDragging.value = true
+    dragOffset.x = e.clientX - position.x
+    dragOffset.y = e.clientY - position.y
+
+    document.addEventListener('mousemove', handleDrag)
+    document.addEventListener('mouseup', stopDrag)
+    e.preventDefault()
+  }
+
+  // ---- 八向缩放 ----
+
+  const handleResize = (e: MouseEvent) => {
+    if (!isResizing.value) return
+
+    const growEast = () => {
+      position.width = Math.max(minWidth, initialPos.width + (e.clientX - (initialPos.x + initialPos.width)))
+    }
+    const growWest = () => {
+      const w = initialPos.width - (e.clientX - initialPos.x)
+      if (w >= minWidth) {
+        position.width = w
+        position.x = e.clientX
+      }
+    }
+    const growSouth = () => {
+      position.height = Math.max(minHeight, initialPos.height + (e.clientY - (initialPos.y + initialPos.height)))
+    }
+    const growNorth = () => {
+      const h = initialPos.height - (e.clientY - initialPos.y)
+      if (h >= minHeight) {
+        position.height = h
+        position.y = e.clientY
+      }
+    }
+
+    const dir = resizeDirection.value
+    if (dir.includes('e')) growEast()
+    if (dir.includes('w')) growWest()
+    if (dir.includes('s')) growSouth()
+    if (dir.includes('n')) growNorth()
+  }
+
+  const stopResize = () => {
+    isResizing.value = false
+    resizeDirection.value = ''
+    document.removeEventListener('mousemove', handleResize)
+    document.removeEventListener('mouseup', stopResize)
+  }
+
+  const startResize = (direction: string) => {
+    isResizing.value = true
+    resizeDirection.value = direction
+    initialPos = { ...position }
+
+    document.addEventListener('mousemove', handleResize)
+    document.addEventListener('mouseup', stopResize)
+  }
+
+  onUnmounted(() => {
+    stopDrag()
+    stopResize()
+  })
+
+  return {
+    position,
+    isMaximized,
+    isDragging,
+    isResizing,
+    panelStyle,
+    toggleMaximize,
+    startDrag,
+    startResize
+  }
+}

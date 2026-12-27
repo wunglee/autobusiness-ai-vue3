@@ -210,3 +210,162 @@ describe('TriggerManagement 复制与启停', () => {
     expect(wrapper.findAll('.instance-card')[1].classes()).not.toContain('disabled')
   })
 })
+
+describe('TriggerManagement 卡片细节渲染', () => {
+  test('配置参数按标签名展示,触发条件超过 3 个折叠', async () => {
+    const wrapper = mountPage()
+    await flushAsync()
+
+    const card = wrapper.findAll('.instance-card')[0]
+    // 种子参数 { checkInterval: '60', priority: 'high' }
+    expect(card.text()).toContain('检查间隔:')
+    expect(card.text()).toContain('优先级:')
+    // 条件预览标签
+    expect(card.text()).toContain('priority 等于 high')
+    expect(card.text()).toContain('progress 大于 80')
+    // 使用统计与最后触发时间
+    expect(card.text()).toContain('成功率: 92%')
+    expect(card.text()).not.toContain('从未')
+  })
+
+  test('未知分类回退原值,未触发过显示「从未」', async () => {
+    // 种子实例 2 的 category='time' 不在名称映射里 → 原样显示
+    // 再补一个从未触发的实例验证「从未」分支
+    await triggerApi.create({ name: '新触发器', description: '还没跑过', category: 'custom' })
+    const wrapper = mountPage()
+    await flushAsync()
+
+    const cards = wrapper.findAll('.instance-card')
+    expect(cards[1].text()).toContain('time')
+    expect(cards[2].text()).toContain('最后触发: 从未')
+  })
+
+  test('空状态下点击创建第一个触发器实例打开对话框', async () => {
+    // 清空触发器集合
+    await triggerApi.update(2, { usageCount: 0 })
+    ElMessageBox.confirm.mockClear()
+    for (const t of [...storage.__peek('triggers')]) {
+      await triggerApi.update(t.id, { usageCount: 0 })
+      await triggerApi.remove(t.id)
+    }
+    const wrapper = mountPage()
+    await flushAsync()
+
+    expect(wrapper.find('.empty-state').exists()).toBe(true)
+    await wrapper.find('.empty-state button').trigger('click')
+    await flushAsync()
+    expect(wrapper.findComponent({ name: 'ElDialog' }).props('modelValue')).toBe(true)
+    expect(wrapper.text()).toContain('创建触发器实例')
+  })
+})
+
+describe('TriggerManagement 创建与编辑对话框', () => {
+  const openCreate = async (wrapper) => {
+    await wrapper.find('.page-header button').trigger('click')
+    await flushAsync()
+  }
+
+  test('创建流程:填写表单 → 参数与条件编辑器 → 保存落库', async () => {
+    const wrapper = mountPage()
+    await flushAsync()
+    await openCreate(wrapper)
+
+    expect(wrapper.find('.el-dialog__title').text()).toBe('创建触发器实例')
+
+    await wrapper.find('input[placeholder="请输入触发器实例名称"]').setValue('每日巡检')
+    await wrapper.find('textarea[placeholder="请输入触发器实例描述"]').setValue('每天早上巡检一次')
+    // 分类:对话框内的 ElSelect
+    const dialogSelect = wrapper.findAll('.el-dialog .el-select')[0]
+    await dialogSelect.findComponent({ name: 'ElSelect' }).vm.$emit('update:modelValue', 'custom')
+
+    // 参数编辑器:添加一行并填写
+    await wrapper.findAll('.parameters-editor button').find(b => b.text().includes('添加参数')).trigger('click')
+    await flushAsync()
+    const paramRow = wrapper.find('.parameter-item')
+    await paramRow.find('input[placeholder="参数名"]').setValue('interval')
+    await paramRow.find('input[placeholder="参数值"]').setValue('60')
+
+    // 条件编辑器:添加一行并填写
+    await wrapper.findAll('.conditions-editor button').find(b => b.text().includes('添加条件')).trigger('click')
+    await flushAsync()
+    const condRow = wrapper.find('.condition-item')
+    await condRow.find('input[placeholder="属性名"]').setValue('progress')
+    await condRow.find('input[placeholder="条件值"]').setValue('90')
+
+    // 保存(jsdom 下 el-form validate 恒通过,见 TaskCreateDialog 注释约定)
+    await wrapper.findAll('.el-dialog__footer button').at(-1).trigger('click')
+    await flushAsync()
+
+    expect(ElMessage.success).toHaveBeenCalledWith('触发器实例创建成功')
+    const created = storage.__peek('triggers').at(-1)
+    expect(created.name).toBe('每日巡检')
+    expect(created.category).toBe('custom')
+    // parametersList 已转换为 parameters 对象
+    expect(created.parameters).toEqual({ interval: '60' })
+    expect(created.conditions[0]).toMatchObject({ attribute: 'progress', value: '90' })
+    expect(wrapper.findAll('.instance-card')).toHaveLength(3)
+  })
+
+  test('编辑流程:回填实例,保存后更新落库', async () => {
+    const wrapper = mountPage()
+    await flushAsync()
+    await fireCardAction(wrapper, 0, 'edit')
+
+    expect(wrapper.find('.el-dialog__title').text()).toBe('编辑触发器实例')
+    const nameInput = wrapper.find('input[placeholder="请输入触发器实例名称"]')
+    expect(nameInput.element.value).toBe('高优先级任务检查')
+    // 参数编辑器回填 2 行
+    expect(wrapper.findAll('.parameter-item')).toHaveLength(2)
+
+    await nameInput.setValue('高优任务巡检')
+    await wrapper.findAll('.el-dialog__footer button').at(-1).trigger('click')
+    await flushAsync()
+
+    expect(ElMessage.success).toHaveBeenCalledWith('触发器实例更新成功')
+    expect(storage.__peek('triggers').find(t => t.id === 1).name).toBe('高优任务巡检')
+  })
+
+  test('参数与条件可删除', async () => {
+    const wrapper = mountPage()
+    await flushAsync()
+    await openCreate(wrapper)
+
+    const addParamBtn = wrapper.findAll('.parameters-editor button').find(b => b.text().includes('添加参数'))
+    await addParamBtn.trigger('click')
+    await addParamBtn.trigger('click')
+    await flushAsync()
+    expect(wrapper.findAll('.parameter-item')).toHaveLength(2)
+
+    await wrapper.findAll('.parameter-item')[0].find('button').trigger('click')
+    await flushAsync()
+    expect(wrapper.findAll('.parameter-item')).toHaveLength(1)
+
+    const addCondBtn = wrapper.findAll('.conditions-editor button').find(b => b.text().includes('添加条件'))
+    await addCondBtn.trigger('click')
+    await flushAsync()
+    expect(wrapper.findAll('.condition-item')).toHaveLength(1)
+    await wrapper.find('.condition-item button').trigger('click')
+    await flushAsync()
+    expect(wrapper.findAll('.condition-item')).toHaveLength(0)
+  })
+
+  test('测试操作:info 提示后成功', async () => {
+    const wrapper = mountPage()
+    await flushAsync()
+    await fireCardAction(wrapper, 0, 'test')
+
+    expect(ElMessage.info).toHaveBeenCalledWith(expect.stringContaining('高优先级任务检查'))
+    expect(ElMessage.success).toHaveBeenCalledWith('触发器实例测试成功')
+  })
+
+  test('取消创建:不落库', async () => {
+    const wrapper = mountPage()
+    await flushAsync()
+    await openCreate(wrapper)
+    await wrapper.findAll('.el-dialog__footer button')[0].trigger('click')
+    await flushAsync()
+
+    expect(storage.__peek('triggers')).toHaveLength(2)
+    expect(wrapper.findComponent({ name: 'ElDialog' }).props('modelValue')).toBe(false)
+  })
+})

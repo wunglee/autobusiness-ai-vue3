@@ -151,7 +151,6 @@ const handleSelect = () => {
 
 const handleToggle = () => {
   if (props.task.hasChildren) {
-    console.log('TaskNode toggle for:', props.task.title)
     emit('toggle', props.task)
   }
 }

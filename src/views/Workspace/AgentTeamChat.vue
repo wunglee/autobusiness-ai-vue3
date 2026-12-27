@@ -1,20 +1,20 @@
 <template>
   <div
       class="agent-team-chat"
-      :style="chatStyle"
+      :style="panelStyle"
       :class="{ 'maximized': isMaximized }"
   >
     <!-- 标题栏 -->
     <div
         class="chat-header"
-        @mousedown="startDrag"
+        @mousedown="startDrag($event, '.window-controls')"
     >
       <div class="header-left">
         <div class="window-controls">
           <button class="control-btn minimize" @click="handleMinimize" title="最小化">
             <span></span>
           </button>
-          <button class="control-btn maximize" @click="handleMaximize" title="最大化">
+          <button class="control-btn maximize" @click="toggleMaximize" title="最大化">
             <span></span>
           </button>
         </div>
@@ -181,7 +181,7 @@
 </template>
 
 <script setup>
-import { ref, computed, reactive, nextTick, onMounted, onUnmounted } from 'vue'
+import { ref, computed, nextTick, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   Monitor,
@@ -192,6 +192,8 @@ import {
 } from '@element-plus/icons-vue'
 import AgentTab from '../Workspace/ConfigTabs/AgentTab.vue'
 import { agentApi, chatApi } from '@/api'
+import { useFloatingWindow } from '@/components/useFloatingWindow'
+import { findMentionQuery, insertMention, extractMentionedContent } from '@/components/mentionUtils'
 
 // Props
 const props = defineProps({
@@ -204,6 +206,7 @@ const props = defineProps({
 // 响应式数据
 const messages = ref([])
 const messageInput = ref(null)
+const chatBody = ref(null)
 const inputPlaceholder = '输入消息，使用 @ 提及智能体...'
 const hasContent = ref(false)
 const mentionedAgents = ref([]) // 存储已提及的智能体
@@ -227,50 +230,20 @@ const currentAgent = ref(null)
 const currentAgentTools = ref([])
 const toolsButtonRef = ref(null)
 
-// 窗口状态
-const isMaximized = ref(false)
-const position = reactive({
-  x: window.innerWidth - 600,
-  y: 100,
-  width: 500,
-  height: 600
+// 浮动窗口:拖拽/缩放/最大化全部由组合式函数承担
+const {
+  position,
+  isMaximized,
+  panelStyle,
+  toggleMaximize,
+  startDrag,
+  startResize
+} = useFloatingWindow({
+  initial: { x: window.innerWidth - 600, y: 100, width: 500, height: 600 }
 })
-const savedPosition = reactive({
-  x: 0,
-  y: 0,
-  width: 500,
-  height: 600
-})
-
-// 拖拽相关
-const isDragging = ref(false)
-const isResizing = ref(false)
-const resizeDirection = ref('')
-const dragStart = reactive({ x: 0, y: 0 })
-const initialPos = reactive({ x: 0, y: 0, width: 0, height: 0 })
 
 // Emits
 const emit = defineEmits(['minimize', 'close'])
-
-// 计算样式
-const chatStyle = computed(() => {
-  if (isMaximized.value) {
-    return {
-      top: '64px',
-      left: '0',
-      right: '0',
-      bottom: '0',
-      width: 'auto',
-      height: 'auto'
-    }
-  }
-  return {
-    left: `${position.x}px`,
-    top: `${position.y}px`,
-    width: `${position.width}px`,
-    height: `${position.height}px`
-  }
-})
 
 // 过滤的智能体列表（用于@提及）
 const filteredAgents = computed(() => {
@@ -286,154 +259,19 @@ const handleMinimize = () => {
   emit('minimize')
 }
 
-const handleMaximize = () => {
-  if (!isMaximized.value) {
-    savedPosition.x = position.x
-    savedPosition.y = position.y
-    savedPosition.width = position.width
-    savedPosition.height = position.height
-  } else {
-    position.x = savedPosition.x
-    position.y = savedPosition.y
-    position.width = savedPosition.width
-    position.height = savedPosition.height
-  }
-  isMaximized.value = !isMaximized.value
-}
-
-// 拖拽功能
-const startDrag = (e) => {
-  if (isMaximized.value || e.target.closest('.window-controls')) return
-
-  isDragging.value = true
-  dragStart.x = e.clientX - position.x
-  dragStart.y = e.clientY - position.y
-
-  document.addEventListener('mousemove', handleDrag)
-  document.addEventListener('mouseup', stopDrag)
-  e.preventDefault()
-}
-
-const handleDrag = (e) => {
-  if (!isDragging.value) return
-
-  position.x = e.clientX - dragStart.x
-  position.y = e.clientY - dragStart.y
-
-  // 限制在窗口内
-  position.x = Math.max(0, Math.min(window.innerWidth - position.width, position.x))
-  position.y = Math.max(64, Math.min(window.innerHeight - position.height, position.y))
-}
-
-const stopDrag = () => {
-  isDragging.value = false
-  document.removeEventListener('mousemove', handleDrag)
-  document.removeEventListener('mouseup', stopDrag)
-}
-
-// 调整大小功能
-const startResize = (direction) => {
-  isResizing.value = true
-  resizeDirection.value = direction
-  initialPos.x = position.x
-  initialPos.y = position.y
-  initialPos.width = position.width
-  initialPos.height = position.height
-
-  document.addEventListener('mousemove', handleResize)
-  document.addEventListener('mouseup', stopResize)
-}
-
-const handleResize = (e) => {
-  if (!isResizing.value) return
-
-  const minWidth = 400
-  const minHeight = 300
-
-  switch (resizeDirection.value) {
-    case 'e':
-      position.width = Math.max(minWidth, initialPos.width + (e.clientX - (initialPos.x + initialPos.width)))
-      break
-    case 'w':
-      const newWidth = initialPos.width - (e.clientX - initialPos.x)
-      if (newWidth >= minWidth) {
-        position.width = newWidth
-        position.x = e.clientX
-      }
-      break
-    case 's':
-      position.height = Math.max(minHeight, initialPos.height + (e.clientY - (initialPos.y + initialPos.height)))
-      break
-    case 'n':
-      const newHeight = initialPos.height - (e.clientY - initialPos.y)
-      if (newHeight >= minHeight) {
-        position.height = newHeight
-        position.y = e.clientY
-      }
-      break
-    case 'se':
-      position.width = Math.max(minWidth, initialPos.width + (e.clientX - (initialPos.x + initialPos.width)))
-      position.height = Math.max(minHeight, initialPos.height + (e.clientY - (initialPos.y + initialPos.height)))
-      break
-    case 'sw':
-      const swWidth = initialPos.width - (e.clientX - initialPos.x)
-      if (swWidth >= minWidth) {
-        position.width = swWidth
-        position.x = e.clientX
-      }
-      position.height = Math.max(minHeight, initialPos.height + (e.clientY - (initialPos.y + initialPos.height)))
-      break
-    case 'ne':
-      position.width = Math.max(minWidth, initialPos.width + (e.clientX - (initialPos.x + initialPos.width)))
-      const neHeight = initialPos.height - (e.clientY - initialPos.y)
-      if (neHeight >= minHeight) {
-        position.height = neHeight
-        position.y = e.clientY
-      }
-      break
-    case 'nw':
-      const nwWidth = initialPos.width - (e.clientX - initialPos.x)
-      const nwHeight = initialPos.height - (e.clientY - initialPos.y)
-      if (nwWidth >= minWidth) {
-        position.width = nwWidth
-        position.x = e.clientX
-      }
-      if (nwHeight >= minHeight) {
-        position.height = nwHeight
-        position.y = e.clientY
-      }
-      break
-  }
-}
-
-const stopResize = () => {
-  isResizing.value = false
-  resizeDirection.value = ''
-  document.removeEventListener('mousemove', handleResize)
-  document.removeEventListener('mouseup', stopResize)
-}
-
 // 输入处理
-const handleInput = (e) => {
-  const text = messageInput.value.innerText
+const handleInput = () => {
+  const text = messageInput.value.textContent ?? ''
   hasContent.value = text.trim().length > 0
 
-  // 检测@符号
+  // 检测@符号(光标位置由 Selection API 提供,解析逻辑在 mentionUtils)
   const selection = window.getSelection()
-  const cursorPosition = selection.focusOffset
-  const textBeforeCursor = text.substring(0, cursorPosition)
-  const lastAtIndex = textBeforeCursor.lastIndexOf('@')
+  const query = findMentionQuery(text, selection?.focusOffset ?? 0)
 
-  if (lastAtIndex !== -1 && cursorPosition > lastAtIndex) {
-    const textAfterAt = text.substring(lastAtIndex + 1, cursorPosition)
-    // 检查@后面是否有空格或其他终止符
-    if (!textAfterAt.includes(' ') && !textAfterAt.includes('\n')) {
-      mentionKeyword.value = textAfterAt
-      currentMentionPosition.value = lastAtIndex
-      showMentionMenuAtCursor()
-    } else {
-      showMentionMenu.value = false
-    }
+  if (query) {
+    mentionKeyword.value = query.keyword
+    currentMentionPosition.value = query.atIndex
+    showMentionMenuAtCursor()
   } else {
     showMentionMenu.value = false
   }
@@ -471,58 +309,16 @@ const showMentionMenuAtCursor = () => {
 
 // 选择提及的智能体
 const selectMention = (agent) => {
-  const text = messageInput.value.innerText
-  const beforeMention = text.substring(0, currentMentionPosition.value)
-  const afterMention = text.substring(currentMentionPosition.value + mentionKeyword.value.length + 1)
-
-  // 创建智能体按钮
-  const agentButton = createAgentButton(agent)
-
-  // 重构输入框内容
-  messageInput.value.innerHTML = ''
-  messageInput.value.appendChild(document.createTextNode(beforeMention))
-  messageInput.value.appendChild(agentButton)
-  messageInput.value.appendChild(document.createTextNode(' '))
-  if (afterMention) {
-    messageInput.value.appendChild(document.createTextNode(afterMention))
-  }
-
-  // 将光标移到按钮后面
-  const range = document.createRange()
-  const selection = window.getSelection()
-  range.setStartAfter(messageInput.value.lastChild)
-  range.collapse(true)
-  selection.removeAllRanges()
-  selection.addRange(range)
-
+  insertMention(
+    messageInput.value,
+    agent,
+    currentMentionPosition.value,
+    mentionKeyword.value,
+    (a, iconEl) => showAgentTools(a, iconEl)
+  )
   showMentionMenu.value = false
   mentionedAgents.value.push(agent)
   hasContent.value = true
-}
-
-// 创建智能体按钮元素
-const createAgentButton = (agent) => {
-  const button = document.createElement('span')
-  button.className = 'agent-mention-button'
-  button.contentEditable = 'false'
-  button.dataset.agentId = agent.id
-  button.dataset.agentName = agent.name
-
-  const nameSpan = document.createElement('span')
-  nameSpan.textContent = agent.name
-
-  const iconSpan = document.createElement('span')
-  iconSpan.className = 'agent-icon-button'
-  iconSpan.innerHTML = '📎'
-  iconSpan.onclick = (e) => {
-    e.stopPropagation()
-    showAgentTools(agent, iconSpan)
-  }
-
-  button.appendChild(nameSpan)
-  button.appendChild(iconSpan)
-
-  return button
 }
 
 // 显示智能体工具
@@ -577,19 +373,9 @@ const sendMessage = async () => {
   scrollToBottom()
 }
 
-// 提取消息内容
+// 提取消息内容(文本节点 + 提及按钮,只认已选中的智能体)
 const extractMessageContent = () => {
-  const text = messageInput.value.innerText
-  const mentions = []
-
-  // 提取所有提及的智能体
-  const buttons = messageInput.value.querySelectorAll('.agent-mention-button')
-  buttons.forEach(button => {
-    const agent = selectedAgentList.value.find(a => a.id == button.dataset.agentId)
-    if (agent) mentions.push(agent)
-  })
-
-  return { text, mentions }
+  return extractMentionedContent(messageInput.value, selectedAgentList.value)
 }
 
 const scrollToBottom = () => {
@@ -615,13 +401,6 @@ onMounted(async () => {
 
   // 初始化选中的智能体（默认选中前两个）
   selectedAgentList.value = allAgents.value.slice(0, 2)
-})
-
-onUnmounted(() => {
-  document.removeEventListener('mousemove', handleDrag)
-  document.removeEventListener('mouseup', stopDrag)
-  document.removeEventListener('mousemove', handleResize)
-  document.removeEventListener('mouseup', stopResize)
 })
 </script>
 

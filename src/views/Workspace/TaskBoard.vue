@@ -60,6 +60,8 @@
               @status-change="handleStatusChange"
               @create-child="handleCreateChildTask"
               @select-child="handleSelectTask"
+              @edit="handleEditTask"
+              @delete="handleDeleteTask"
           />
           <div v-else class="empty-detail">
             <el-icon size="64"><Calendar /></el-icon>

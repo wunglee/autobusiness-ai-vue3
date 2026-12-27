@@ -152,7 +152,6 @@
                 v-model="localAttribute.config.options"
                 :item-key="(item) => item.value || item.id"
                 handle=".option-drag"
-                @change="onOptionDrag"
                 tag="div"
                 class="drag-container"
             >
@@ -467,10 +466,7 @@ const getDefaultValidation = (type) => {
 
 // 初始化属性数据
 const initializeAttribute = () => {
-  console.log('AttributeEditor 初始化，接收到的属性：', props.attribute)
-
   if (!props.attribute) {
-    console.error('AttributeEditor: 没有接收到属性数据')
     localAttribute.value = {
       id: `attr-${Date.now()}`,
       key: '',
@@ -520,13 +516,10 @@ const initializeAttribute = () => {
       color: '#409eff'
     }]
   }
-
-  console.log('AttributeEditor 初始化完成，localAttribute：', localAttribute.value)
 }
 
 // 监听外部属性变化
-watch(() => props.attribute, (newAttribute, oldAttribute) => {
-  console.log('AttributeEditor watch 触发，新属性：', newAttribute, '旧属性：', oldAttribute)
+watch(() => props.attribute, (newAttribute) => {
   if (newAttribute) {
     initializeAttribute()
   }
@@ -587,7 +580,6 @@ const handleKeyInput = (value) => {
 
 // 处理类型变化
 const handleTypeChange = (newType) => {
-  console.log('类型变化为：', newType)
   localAttribute.value.type = newType
 
   // 重置类型相关的配置
@@ -642,15 +634,8 @@ const handleOptionValueInput = (option, value) => {
   option.value = value.replace(/[^a-zA-Z0-9_]/g, '').toLowerCase()
 }
 
-// 选项拖拽
-const onOptionDrag = () => {
-  console.log('选项重新排序')
-}
-
 // 保存
 const handleSave = () => {
-  console.log('准备保存属性：', localAttribute.value)
-
   // 验证必填字段
   if (!localAttribute.value.label?.trim()) {
     ElMessage.warning('请输入属性标签')
@@ -691,13 +676,11 @@ const handleSave = () => {
     }
   }
 
-  console.log('验证通过，发送保存事件')
   emit('save', JSON.parse(JSON.stringify(localAttribute.value)))
 }
 
 // 取消
 const handleCancel = () => {
-  console.log('取消编辑')
   emit('cancel')
 }
 </script>

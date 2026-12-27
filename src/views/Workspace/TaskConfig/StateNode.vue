@@ -69,7 +69,6 @@
 
 <script setup>
 import { ref, computed, onBeforeUnmount } from 'vue'
-import { ElMessage } from 'element-plus'
 import { VideoPause, VideoPlay, Operation, Edit, Delete, Connection } from '@element-plus/icons-vue'
 
 // Props
@@ -288,22 +287,14 @@ const handleEdit = () => {
 }
 
 const handleDelete = () => {
-  if (props.status.type === 'initial' && isOnlyInitial.value) {
-    ElMessage.warning('至少需要保留一个初始状态')
-    return
-  }
-
+  // 唯一初始状态的删除由按钮 disabled 拦截(:disabled="status.type === 'initial' && isOnlyInitial")
   emit('delete', props.status)
 }
 
 const handleStartConnect = (event) => {
   event.preventDefault()
   event.stopPropagation()
-  if (props.status.type === 'final') {
-    ElMessage.warning('终止状态不能作为转换起点')
-    return
-  }
-  // 开始连接模式
+  // 终止状态的连接由按钮 disabled 拦截(:disabled="status.type === 'final'")
   emit('start-connect', props.status, event)
 }
 </script>

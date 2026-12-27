@@ -227,7 +227,6 @@ const createCompleteAttribute = (baseAttr = {}) => {
 
 // 重置所有状态
 const resetAllState = () => {
-  console.log('重置所有状态')
   currentAttribute.value = null
   isEditing.value = false
   editingIndex.value = -1
@@ -235,8 +234,6 @@ const resetAllState = () => {
 }
 
 const showAddDialog = () => {
-  console.log('显示添加对话框')
-
   // 完全重置状态
   resetAllState()
 
@@ -245,32 +242,25 @@ const showAddDialog = () => {
   editingIndex.value = -1
   currentAttribute.value = createCompleteAttribute()
 
-  console.log('创建的新属性：', currentAttribute.value)
-
   // 使用 nextTick 确保状态完全更新
   nextTick(() => {
     dialogKey.value++
     showDialog.value = true
-    console.log('添加对话框已打开，dialogKey:', dialogKey.value)
   })
 }
 
 const editAttribute = (index) => {
-  console.log('编辑属性，索引：', index, '数据：', localAttributes.value[index])
-
   // 完全重置状态
   resetAllState()
 
   // 确保索引有效
   if (index < 0 || index >= localAttributes.value.length) {
-    console.error('编辑索引无效：', index)
     ElMessage.error('无法编辑：属性索引无效')
     return
   }
 
   const originalAttr = localAttributes.value[index]
   if (!originalAttr) {
-    console.error('原始属性不存在')
     ElMessage.error('无法编辑：属性数据不存在')
     return
   }
@@ -282,13 +272,10 @@ const editAttribute = (index) => {
   // 深拷贝并确保完整结构
   currentAttribute.value = createCompleteAttribute(originalAttr)
 
-  console.log('编辑的属性：', currentAttribute.value)
-
   // 使用 nextTick 确保状态完全更新
   nextTick(() => {
     dialogKey.value++
     showDialog.value = true
-    console.log('编辑对话框已打开，dialogKey:', dialogKey.value)
   })
 }
 
@@ -310,8 +297,6 @@ const deleteAttribute = async (index) => {
 }
 
 const handleSaveAttribute = (attribute) => {
-  console.log('保存属性：', attribute)
-
   if (!attribute) {
     ElMessage.error('保存失败：属性数据为空')
     return
@@ -341,10 +326,8 @@ const handleSaveAttribute = (attribute) => {
 
   // 保存属性
   if (isEditing.value && editingIndex.value >= 0) {
-    console.log('更新属性，索引：', editingIndex.value)
     localAttributes.value[editingIndex.value] = attribute
   } else {
-    console.log('添加新属性')
     localAttributes.value.push(attribute)
   }
 
@@ -358,7 +341,6 @@ const handleSaveAttribute = (attribute) => {
 }
 
 const handleCancelEdit = () => {
-  console.log('取消编辑')
   resetAllState()
 }
 
@@ -375,7 +357,6 @@ const updateOrder = () => {
 
 // 对话框关闭时的处理
 const resetForm = () => {
-  console.log('对话框关闭，重置表单')
   // 延迟重置，确保对话框完全关闭
   nextTick(() => {
     resetAllState()

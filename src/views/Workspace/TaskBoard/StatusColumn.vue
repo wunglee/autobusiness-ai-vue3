@@ -82,6 +82,7 @@ import { ref, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Plus, Document } from '@element-plus/icons-vue'
 import TaskCard from './TaskCard.vue'
+import { useTaskDrag } from './useTaskDrag'
 
 // Props
 const props = defineProps({
@@ -108,35 +109,29 @@ const showQuickAdd = ref(false)
 const quickAddTitle = ref('')
 const quickAddInput = ref(null)
 
+const { dragData, startDrag, endDrag } = useTaskDrag()
+
 // 方法
 const handleTaskClick = (task) => {
   emit('task-click', task)
 }
 
 const handleDragStart = (task) => {
-  // 存储拖拽的任务信息
-  const dragData = {
-    task,
-    sourceStatus: props.status.key
-  }
-  // 使用 dataTransfer 存储数据在现实环境中更合适
-  // 这里简化处理
-  window.__dragTask = dragData
+  startDrag(task, props.status.key)
 }
 
 const handleDragEnd = () => {
   isDragOver.value = false
-  delete window.__dragTask
+  endDrag()
 }
 
 const handleDrop = (event) => {
   event.preventDefault()
   isDragOver.value = false
 
-  const dragData = window.__dragTask
-  if (!dragData) return
+  if (!dragData.value) return
 
-  const { task, sourceStatus } = dragData
+  const { task, sourceStatus } = dragData.value
 
   // 如果状态没有变化，不做处理
   if (sourceStatus === props.status.key) return
@@ -145,7 +140,7 @@ const handleDrop = (event) => {
   emit('task-drop', task, props.status.key)
   emit('status-change', task, props.status.key)
 
-  delete window.__dragTask
+  endDrag()
 }
 
 const handleAddTask = () => {
@@ -197,15 +192,6 @@ const handleQuickAddBlur = () => {
       showQuickAdd.value = false
     }
   }, 150)
-}
-
-// 拖拽事件处理
-const handleDragOver = () => {
-  isDragOver.value = true
-}
-
-const handleDragLeave = () => {
-  isDragOver.value = false
 }
 </script>
 

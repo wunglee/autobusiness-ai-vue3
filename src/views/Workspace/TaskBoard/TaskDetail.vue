@@ -250,7 +250,9 @@ const emit = defineEmits([
   'update',
   'status-change',
   'create-child',
-  'select-child'
+  'select-child',
+  'edit',
+  'delete'
 ])
 
 // 响应式数据
@@ -296,8 +298,7 @@ const formatDate = (date) => {
 }
 
 const handleEdit = () => {
-  // 通过父组件触发编辑对话框
-  // emit('edit', props.task)
+  emit('edit', props.task)
 }
 
 const handleCommand = (command) => {
@@ -311,8 +312,7 @@ const handleCommand = (command) => {
       ElMessage.info('导出功能开发中...')
       break
     case 'delete':
-      // 通过父组件触发删除
-      // emit('delete', props.task)
+      emit('delete', props.task)
       break
   }
 }

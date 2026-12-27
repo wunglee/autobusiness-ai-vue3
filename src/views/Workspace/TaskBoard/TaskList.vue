@@ -49,7 +49,6 @@
             :key="task.id"
             :task="task"
             :task-type="getTaskType(task.typeId)"
-            :children="getChildTasks(task.id)"
             :selected="selectedTaskId === task.id"
             :expanded="expandedNodes[task.id]"
             @select="handleSelect"
@@ -93,7 +92,6 @@
 import { ref, computed, watch, onMounted, onUnmounted, provide } from 'vue'
 import {
   Plus,
-  Setting,
   Search,
   DocumentAdd,
   Edit,
@@ -139,12 +137,6 @@ const contextMenu = ref({
   }
 })
 
-// 🔥 关键修复：提供数据注入给子组件
-provide('allTasks', computed(() => props.tasks))
-provide('taskTypes', computed(() => props.taskTypes))
-provide('selectedTaskId', computed(() => props.selectedTaskId))
-provide('expandedNodes', expandedNodes)
-
 // 计算属性
 const filteredTasks = computed(() => {
   if (!searchKeyword.value.trim()) return props.tasks
@@ -162,26 +154,24 @@ const rootTasks = computed(() => {
       .sort((a, b) => a.createdAt - b.createdAt)
 })
 
+// 🔥 提供数据注入给子组件:注入的是「过滤后」列表,保证搜索对整棵树一致生效
+provide('allTasks', filteredTasks)
+provide('taskTypes', computed(() => props.taskTypes))
+provide('selectedTaskId', computed(() => props.selectedTaskId))
+provide('expandedNodes', expandedNodes)
+
 // 方法
 const getTaskType = (typeId) => {
   return props.taskTypes.find(type => type.id === typeId)
-}
-
-const getChildTasks = (parentId) => {
-  return filteredTasks.value
-      .filter(task => task.parentId === parentId)
-      .sort((a, b) => a.createdAt - b.createdAt)
 }
 
 const handleSelect = (task) => {
   emit('select', task.id)
 }
 
-// 🔥 关键修复：统一展开状态管理
+// 统一展开状态管理
 const handleToggle = (task) => {
-  console.log('Toggle task:', task.title, 'Current expanded:', expandedNodes.value[task.id])
   expandedNodes.value[task.id] = !expandedNodes.value[task.id]
-  console.log('New expanded state:', expandedNodes.value[task.id])
 }
 
 const handleCreate = (parentTask) => {
@@ -194,11 +184,6 @@ const handleEdit = (task) => {
 
 const handleDelete = (task) => {
   emit('delete', task)
-}
-
-const openSettings = () => {
-  // 这里可以通过事件向父组件传递打开设置的请求
-  // 或者通过 provide/inject 等方式
 }
 
 // 右键菜单处理
@@ -256,8 +241,6 @@ onMounted(() => {
       expandedNodes.value[task.id] = true
     }
   })
-
-  console.log('Initialized expanded nodes:', expandedNodes.value)
 })
 
 onUnmounted(() => {
@@ -266,13 +249,11 @@ onUnmounted(() => {
 
 // 监听任务变化，自动展开有子任务的节点
 watch(() => props.tasks, (newTasks) => {
-  console.log('Tasks changed, updating expanded nodes...')
   newTasks.forEach(task => {
     if (task.hasChildren && !(task.id in expandedNodes.value)) {
       expandedNodes.value[task.id] = true
     }
   })
-  console.log('Updated expanded nodes:', expandedNodes.value)
 }, { immediate: true })
 
 // 暴露方法给父组件

@@ -9,3 +9,9 @@
 /coverage/
 /test-results/
 /playwright-report/
+
+# 构建产物与工具运行时产物
+/dist/
+/reports/
+/.claude/
+/.playwright-mcp/

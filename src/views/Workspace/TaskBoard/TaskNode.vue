@@ -78,6 +78,7 @@
           @create="handleChildCreate"
           @edit="handleChildEdit"
           @delete="handleChildDelete"
+          @contextmenu="handleChildContextMenu"
       />
     </div>
   </div>
@@ -85,6 +86,7 @@
 
 <script setup>
 import { computed, inject } from 'vue'
+import { ElMessage } from 'element-plus'
 import {
   ArrowRight,
   MoreFilled,
@@ -115,7 +117,7 @@ const props = defineProps({
 })
 
 // Emits
-const emit = defineEmits(['select', 'toggle', 'create', 'edit', 'delete'])
+const emit = defineEmits(['select', 'toggle', 'create', 'edit', 'delete', 'contextmenu'])
 
 // 🔥 关键修复：使用注入的数据，而不是自己维护状态
 const selectedTaskIdValue = inject('selectedTaskId', '')
@@ -158,8 +160,7 @@ const handleToggle = () => {
 const handleContextMenu = (event) => {
   event.preventDefault()
   event.stopPropagation()
-  // 这里可以触发父组件的右键菜单
-  // emit('contextmenu', event, props.task)
+  emit('contextmenu', event, props.task)
 }
 
 const handleActionCommand = (command) => {
@@ -172,6 +173,7 @@ const handleActionCommand = (command) => {
       break
     case 'copy':
       // TODO: 实现复制功能
+      ElMessage.info('复制功能开发中...')
       break
     case 'delete':
       emit('delete', props.task)
@@ -198,6 +200,10 @@ const handleChildEdit = (task) => {
 
 const handleChildDelete = (task) => {
   emit('delete', task)
+}
+
+const handleChildContextMenu = (event, task) => {
+  emit('contextmenu', event, task)
 }
 </script>
 

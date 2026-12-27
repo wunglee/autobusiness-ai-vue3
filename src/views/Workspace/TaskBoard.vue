@@ -35,7 +35,6 @@
                 @create="handleCreateTask"
                 @edit="handleEditTask"
                 @delete="handleDeleteTask"
-                @refresh="loadTasks"
             />
           </div>
 

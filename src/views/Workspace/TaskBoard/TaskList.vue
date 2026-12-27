@@ -56,6 +56,7 @@
             @create="handleCreate"
             @edit="handleEdit"
             @delete="handleDelete"
+            @contextmenu="showContextMenu"
         />
       </div>
     </div>
@@ -90,6 +91,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted, provide } from 'vue'
+import { ElMessage } from 'element-plus'
 import {
   Plus,
   Search,
@@ -121,7 +123,7 @@ const props = defineProps({
 })
 
 // Emits
-const emit = defineEmits(['select', 'create', 'edit', 'delete', 'refresh'])
+const emit = defineEmits(['select', 'create', 'edit', 'delete'])
 
 // 响应式数据
 const searchKeyword = ref('')
@@ -215,6 +217,7 @@ const handleContextMenuSelect = (index) => {
       break
     case 'copy':
       // TODO: 实现复制功能
+      ElMessage.info('复制功能开发中...')
       break
     case 'delete':
       handleDelete(task)

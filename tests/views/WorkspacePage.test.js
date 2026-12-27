@@ -184,10 +184,11 @@ describe('WorkspacePage 智能体团队面板', () => {
     expect(wrapper.find('.agent-team-sidebar').exists()).toBe(false)
   })
 
-  test('群聊面板关闭后回到侧边栏', async () => {
+  test('群聊面板最小化后回到侧边栏', async () => {
     const wrapper = await mountPage()
     await wrapper.find('.agent-team-sidebar').trigger('click')
-    await wrapper.findComponent(AgentTeamChat).vm.$emit('close')
+    // AgentTeamChat 在本文件是 stub;最小化按钮的真实点击在 AgentTeamChat.test.js 覆盖
+    await wrapper.findComponent(AgentTeamChat).vm.$emit('minimize')
     await flushAsync()
 
     expect(wrapper.findComponent(AgentTeamChat).exists()).toBe(false)

@@ -61,7 +61,6 @@
         v-if="showAgentTeamChat"
         :workspace-id="route.params.id"
         @minimize="handleMinimizeAgentTeam"
-        @close="handleCloseAgentTeam"
     />
 
     <!-- 编辑工作区对话框 -->
@@ -174,7 +173,6 @@ async function handleSaveContent({ fileId, content }) {
 // ======= 智能体团队 =======
 function handleOpenAgentTeam() { showAgentTeamChat.value = true }
 function handleMinimizeAgentTeam() { showAgentTeamChat.value = false }
-function handleCloseAgentTeam() { showAgentTeamChat.value = false }
 </script>
 
 <style scoped>

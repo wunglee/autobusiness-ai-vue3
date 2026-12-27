@@ -7,7 +7,7 @@ vi.mock('element-plus', async (importOriginal) => {
   return { ...actual, ...createMessageStubs() }
 })
 
-const { ElDropdown, ElMenu } = await import('element-plus')
+const { ElDropdown, ElMenu, ElMessage } = await import('element-plus')
 const { default: TaskList } = await import('@/views/Workspace/TaskBoard/TaskList.vue')
 const { default: TaskNode } = await import('@/views/Workspace/TaskBoard/TaskNode.vue')
 
@@ -100,19 +100,19 @@ describe('TaskList 交互透传', () => {
     expect(wrapper.findAll('.task-title').map(t => t.text())).toContain('子任务甲')
   })
 
-  test('节点下拉命令透传 create/edit/delete', async () => {
+  test('节点下拉命令透传 create/edit/delete;copy 提示开发中', async () => {
     const wrapper = mountList()
     const dropdown = wrapper.findAllComponents(ElDropdown)[0]
     dropdown.vm.$emit('command', 'create')
     dropdown.vm.$emit('command', 'edit')
     dropdown.vm.$emit('command', 'delete')
-    dropdown.vm.$emit('command', 'copy') // TODO 分支:无 emit
+    dropdown.vm.$emit('command', 'copy')
     await flushAsync()
 
     expect(wrapper.emitted('create')[0][0].id).toBe('p2')
     expect(wrapper.emitted('edit')[0][0].id).toBe('p2')
     expect(wrapper.emitted('delete')[0][0].id).toBe('p2')
-    expect(wrapper.emitted('copy')).toBeUndefined()
+    expect(ElMessage.info).toHaveBeenCalledWith('复制功能开发中...')
   })
 
   test('子任务事件经 TaskNode 逐级上抛', async () => {
@@ -136,12 +136,19 @@ describe('TaskList 交互透传', () => {
     expect(wrapper.emitted('delete')[0][0].id).toBe('c1')
   })
 
-  test('节点右键触发 contextmenu 处理(阻止默认菜单)', async () => {
+  test('子任务右键同样打开菜单(逐级上抛)', async () => {
     const wrapper = mountList()
-    const event = new MouseEvent('contextmenu', { bubbles: true })
-    const prevented = vi.spyOn(event, 'preventDefault')
-    wrapper.find('.node-content').element.dispatchEvent(event)
-    expect(prevented).toHaveBeenCalled()
+    const child = wrapper.findAll('.task-node').find(n => n.find('.task-title').text() === '子任务甲')
+    await child.find('.node-content').trigger('contextmenu', { clientX: 5, clientY: 6 })
+    await flushAsync()
+
+    const menu = wrapper.find('.context-menu')
+    expect(menu.attributes('style')).not.toContain('display: none')
+
+    // 菜单动作作用于子任务
+    wrapper.findComponent(ElMenu).vm.$emit('select', 'delete', ['delete'], {})
+    await flushAsync()
+    expect(wrapper.emitted('delete')[0][0].id).toBe('c1')
   })
 })
 
@@ -162,19 +169,26 @@ describe('TaskList 右键菜单', () => {
     expect(wrapper.find('.context-menu').attributes('style')).toContain('display: none')
   })
 
-  test('菜单选择 create/edit 透传;copy 无 emit', async () => {
+  test('节点右键直接打开上下文菜单(真实链路:TaskNode → TaskList)', async () => {
     const wrapper = mountList()
-    wrapper.vm.showContextMenu(
-      { clientX: 0, clientY: 0, preventDefault: () => {}, stopPropagation: () => {} },
-      TASKS()[2]
-    )
+    await wrapper.find('.node-content').trigger('contextmenu', { clientX: 30, clientY: 40 })
     await flushAsync()
-    const menu = wrapper.findComponent(ElMenu)
+
+    const menu = wrapper.find('.context-menu')
+    expect(menu.attributes('style')).not.toContain('display: none')
+    expect(menu.attributes('style')).toContain('left: 30px')
+    expect(menu.attributes('style')).toContain('top: 40px')
+  })
+
+  test('菜单选择 create/edit 透传;copy 提示开发中', async () => {
+    const wrapper = mountList()
     // 每次选择后菜单关闭并清空 task,需重新打开
     const reopen = () => wrapper.vm.showContextMenu(
       { clientX: 0, clientY: 0, preventDefault: () => {}, stopPropagation: () => {} },
       TASKS()[2]
     )
+    reopen()
+    const menu = wrapper.findComponent(ElMenu)
     menu.vm.$emit('select', 'create', ['create'], {})
     reopen()
     menu.vm.$emit('select', 'edit', ['edit'], {})
@@ -184,6 +198,7 @@ describe('TaskList 右键菜单', () => {
 
     expect(wrapper.emitted('create')[0][0].id).toBe('p2')
     expect(wrapper.emitted('edit')[0][0].id).toBe('p2')
+    expect(ElMessage.info).toHaveBeenCalledWith('复制功能开发中...')
   })
 
   test('点击文档任意处隐藏菜单', async () => {

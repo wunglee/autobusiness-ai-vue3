@@ -90,6 +90,11 @@ describe('Editor 编辑', () => {
 
     expect(wrapper.find('.line-numbers').element.scrollTop).toBe(42)
   })
+
+  test('readonly prop 绑定到 textarea', async () => {
+    const wrapper = await mountEditor({ readonly: true })
+    expect(wrapper.find('.code-textarea').attributes('readonly')).toBeDefined()
+  })
 })
 
 describe('Editor 工具栏', () => {

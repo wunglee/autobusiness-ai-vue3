@@ -51,6 +51,7 @@
         ref="codeEditor"
         v-model="codeContent"
         class="code-textarea"
+        :readonly="readonly"
         @input="onCodeChange"
         @keydown="onKeyDown"
         @scroll="syncScroll"

@@ -243,7 +243,7 @@ const {
 })
 
 // Emits
-const emit = defineEmits(['minimize', 'close'])
+const emit = defineEmits(['minimize'])
 
 // 过滤的智能体列表（用于@提及）
 const filteredAgents = computed(() => {

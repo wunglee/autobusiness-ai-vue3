@@ -28,7 +28,8 @@ export const chatApi = {
   /**
    * 生成模拟回复:每个被 @ 的智能体一条,按序落库并经 onReply 推送。
    * 未 @ 任何人时给一条系统提示,避免用户消息石沉大海。
-   * 每条回复的写库延迟由 storage driver 承担,天然形成阶梯式到达。
+   * localDriver 有固定写延迟时回复呈阶梯式到达;切 httpDriver 后到达节奏
+   * 由真实网络决定(不保证阶梯感)。
    * 页面可不 await 本方法(后台回复),测试可 await(确定性)。
    */
   async generateReplies(workspaceId, mentions, onReply) {

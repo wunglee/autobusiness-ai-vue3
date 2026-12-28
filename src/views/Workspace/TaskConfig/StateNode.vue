@@ -88,7 +88,7 @@ const props = defineProps({
 })
 
 // Emits
-const emit = defineEmits(['select', 'move', 'edit', 'delete', 'start-connect', 'resolve-conflicts'])
+const emit = defineEmits(['select', 'move', 'edit', 'delete', 'start-connect'])
 
 // 响应式数据
 const isDragging = ref(false)

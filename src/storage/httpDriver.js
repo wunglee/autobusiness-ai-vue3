@@ -28,7 +28,10 @@ async function request(path, options = {}) {
   if (!res.ok) {
     throw new Error(`HTTP_${res.status}`)
   }
-  return res.status === 204 ? null : res.json()
+  if (res.status === 204) return null
+  // 200 空体(REST 后端常见)容错:先读文本,非空才解析
+  const text = await res.text()
+  return text ? JSON.parse(text) : null
 }
 
 export const httpDriver = {

@@ -18,10 +18,10 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/** 构造一个 fetch 响应桩 */
-const okJson = (data) => ({ ok: true, status: 200, json: async () => data })
-const okEmpty = () => ({ ok: true, status: 204, json: async () => null })
-const errStatus = (status) => ({ ok: false, status, json: async () => ({}) })
+/** 构造一个 fetch 响应桩(text/json 双通道,与实现的新读取方式一致) */
+const okJson = (data) => ({ ok: true, status: 200, text: async () => JSON.stringify(data) })
+const okEmpty = () => ({ ok: true, status: 204, text: async () => '' })
+const errStatus = (status) => ({ ok: false, status, text: async () => '' })
 
 describe('httpDriver 请求形状', () => {
   test('getCollection 发 GET /api/:collection 并解析 JSON', async () => {

@@ -235,14 +235,6 @@ describe('StateMachine 节点移动与布局', () => {
     expect(statuses[1].position).toEqual({ x: 200, y: 50 })
     expect(statuses[2].position).toEqual({ x: 50, y: 170 })
   })
-
-  test('冲突解决回调透传 update-statuses', async () => {
-    const wrapper = mountMachine()
-    const node = wrapper.findAllComponents(StateNode)[0]
-    node.vm.$emit('resolve-conflicts', [])
-    await flushAsync()
-    expect(wrapper.emitted('update-statuses')).toBeTruthy()
-  })
 })
 
 describe('StateMachine 拖拽连线', () => {

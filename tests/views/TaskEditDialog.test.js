@@ -127,12 +127,10 @@ describe('TaskEditDialog 预算计算', () => {
     expect(wrapper.find('.budget-info').text()).toContain('0%')
   })
 
-  test('剩余预算被 el-input-number 的 :max 钳制到总预算(handleConfirm 内的交叉检查实际不可达)', async () => {
+  test('剩余预算被 el-input-number 的 :max 精确钳制到总预算', async () => {
     const wrapper = await mountDialog({ budget: 100, remainingBudget: 500 })
-    const inputs = wrapper.findAll('.el-input-number input')
-    // 预算类输入:总预算/剩余预算,剩余预算显示值被钳制
     const remainingInput = wrapper.find('input[placeholder="请输入剩余预算"]')
-    expect(Number(remainingInput.element.value)).toBeLessThanOrEqual(100)
+    expect(remainingInput.element.value).toBe('100') // 精确值,不是 ≤100
   })
 })
 

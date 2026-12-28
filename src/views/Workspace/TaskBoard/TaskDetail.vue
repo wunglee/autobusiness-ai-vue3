@@ -72,7 +72,7 @@
           <!-- 负责人 -->
           <div class="attribute-item">
             <label>负责人</label>
-            <el-input v-model="localTask.assignee" size="small" style="width: 120px;" />
+            <el-input v-model="localTask.assignee" size="small" style="width: 120px;" @blur="handleAssigneeBlur" />
           </div>
 
           <!-- 进度 -->
@@ -167,6 +167,7 @@
                   v-model="localTask.attributes[attr.key]"
                   size="small"
                   :placeholder="`请输入${attr.label}`"
+                  @blur="handleAttributeBlur"
               />
             </div>
           </div>
@@ -340,6 +341,15 @@ const handleBudgetChange = (value) => {
 const handleDescriptionChange = () => {
   const updatedTask = { ...localTask.value, description: localTask.value.description }
   emit('update', updatedTask)
+}
+
+// 负责人与自定义属性:失焦时与描述一致的持久化语义
+const handleAssigneeBlur = () => {
+  emit('update', { ...localTask.value })
+}
+
+const handleAttributeBlur = () => {
+  emit('update', { ...localTask.value })
 }
 
 // payload 为空/状态 key/任务类型 → 走完整创建;为草稿对象(带 title) → 快速创建

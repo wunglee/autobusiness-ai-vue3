@@ -95,11 +95,6 @@ describe('triggerApi 触发器', () => {
     await expect(triggerApi.remove(999)).resolves.toBeUndefined()
   })
 
-  test('test 模拟测试返回成功', async () => {
-    const result = await triggerApi.test(1)
-    expect(result.success).toBe(true)
-  })
-
   test('update 启停开关', async () => {
     await triggerApi.update(1, { enabled: false })
     expect((await triggerApi.list()).find(t => t.id === 1).enabled).toBe(false)

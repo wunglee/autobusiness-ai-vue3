@@ -81,3 +81,31 @@ describe('localDriver.reset', () => {
     expect(localStorage.getItem('other-app-key')).toBe('keep-me')
   })
 })
+
+describe('localDriver 容错分支', () => {
+  test('集合数据损坏:删除坏键并回退空数组(不白屏)', async () => {
+    localStorage.setItem('wakeai:v1:seeded', '1') // 阻止重新灌种子
+    localStorage.setItem('wakeai:v1:llms', '{corrupted-json')
+
+    const result = await flush(localDriver.getCollection(COLLECTIONS.LLMS))
+
+    expect(result).toEqual([])
+    expect(localStorage.getItem('wakeai:v1:llms')).toBeNull() // 坏键已删
+  })
+
+  test('写入配额超限:抛 STORAGE_FULL 语义化错误', async () => {
+    localStorage.setItem('wakeai:v1:seeded', '1') // 跳过 ensureSeeded(它也在写)
+    // jsdom 的 Storage 是 IDL 对象,实例影子属性不生效,改原型方法注入失败
+    const spy = vi.spyOn(Object.getPrototypeOf(localStorage), 'setItem')
+      .mockImplementation(() => { throw new Error('QuotaExceededError') })
+    try {
+      // 先挂拒绝处理,再推进定时器(flush 会在计时推进后才挂,产生竞态)
+      const promise = localDriver.saveCollection(COLLECTIONS.LLMS, [{ id: 1 }])
+      const assertion = expect(promise).rejects.toThrow('STORAGE_FULL')
+      await vi.advanceTimersByTimeAsync(200)
+      await assertion
+    } finally {
+      spy.mockRestore()
+    }
+  })
+})

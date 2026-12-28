@@ -30,7 +30,6 @@
             @edit="editStatus"
             @delete="deleteStatus"
             @start-connect="handleStartConnect"
-            @resolve-conflicts="handleResolveConflicts"
         />
 
         <!-- 连接线 -->
@@ -681,11 +680,6 @@ const handleMoveStatus = (status, position) => {
     localStatuses.value[index].position = position
     emit('update-statuses', localStatuses.value)
   }
-}
-
-const handleResolveConflicts = (conflicts) => {
-  // 更新冲突节点的位置
-  emit('update-statuses', localStatuses.value)
 }
 
 const handleConnectStatus = (targetStatus) => {

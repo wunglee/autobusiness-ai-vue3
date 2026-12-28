@@ -109,20 +109,24 @@ export function useFloatingWindow(options: FloatingWindowOptions): FloatingWindo
       position.width = Math.max(minWidth, initialPos.width + (e.clientX - (initialPos.x + initialPos.width)))
     }
     const growWest = () => {
-      const w = initialPos.width - (e.clientX - initialPos.x)
+      // 锚定右边界:w 由钳制后的 x 反算,拖出左视口(clientX<0)也不会无限膨胀
+      const x = Math.max(0, e.clientX)
+      const w = initialPos.x + initialPos.width - x
       if (w >= minWidth) {
         position.width = w
-        position.x = Math.max(0, e.clientX) // 不推出左边界
+        position.x = x
       }
     }
     const growSouth = () => {
       position.height = Math.max(minHeight, initialPos.height + (e.clientY - (initialPos.y + initialPos.height)))
     }
     const growNorth = () => {
-      const h = initialPos.height - (e.clientY - initialPos.y)
+      // 锚定下边界:h 由钳制后的 y 反算,越过顶栏也不会无限长高
+      const y = Math.max(topOffset, e.clientY)
+      const h = initialPos.y + initialPos.height - y
       if (h >= minHeight) {
         position.height = h
-        position.y = Math.max(topOffset, e.clientY) // 不越过顶栏
+        position.y = y
       }
     }
 

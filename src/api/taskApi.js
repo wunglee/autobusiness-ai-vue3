@@ -59,31 +59,45 @@ export const taskApi = {
    * - 类型定义了 transitions 时,fromStatus→toStatus 必须存在对应转换,否则抛 INVALID_TRANSITION
    * - 目标状态不存在于类型定义时抛 UNKNOWN_STATUS
    * - 目标为终态(type: 'final')时进度自动置 100%
-   * 类型未定义 transitions(未配置规则)时放行,保持向后兼容。
+   * 读 task + 校验 + 写全在一个 transact 内(并发下状态机守卫才有效);
+   * taskType 为准静态配置,在事务外读取可接受。
    */
   async changeStatus(id, newStatus) {
-    const task = await tasks.get(id)
-    if (!task) return null
+    let updatedTask = null
+    let notFound = false
 
-    const type = await taskTypes.get(task.typeId)
-    const statusConfig = type?.statuses?.find(s => s.key === newStatus)
-    if (type && !statusConfig) {
-      throw new Error('UNKNOWN_STATUS')
-    }
-
-    // 配置了流转规则的类型必须按规则走(画不出来的线,拖拽也不能做)
-    if (type?.transitions?.length) {
-      const allowed = type.transitions.some(t => t.fromStatus === task.status && t.toStatus === newStatus)
-      if (!allowed) {
-        throw new Error('INVALID_TRANSITION')
+    await transact(COLLECTIONS.TASKS, async (all) => {
+      const index = all.findIndex(t => String(t.id) === String(id))
+      if (index === -1) {
+        notFound = true
+        return null
       }
-    }
+      const task = all[index]
+      const type = await taskTypes.get(task.typeId)
+      const statusConfig = type?.statuses?.find(s => s.key === newStatus)
+      if (type && !statusConfig) {
+        throw new Error('UNKNOWN_STATUS')
+      }
 
-    const patch = { status: newStatus }
-    if (statusConfig?.type === 'final') {
-      patch.progress = 100
-    }
-    return taskApi.update(id, patch)
+      // 配置了流转规则的类型必须按规则走(画不出来的线,拖拽也不能做)
+      if (type?.transitions?.length) {
+        const allowed = type.transitions.some(t => t.fromStatus === task.status && t.toStatus === newStatus)
+        if (!allowed) {
+          throw new Error('INVALID_TRANSITION')
+        }
+      }
+
+      const patch = { status: newStatus }
+      if (statusConfig?.type === 'final') {
+        patch.progress = 100
+      }
+
+      const next = all.slice()
+      updatedTask = { ...task, ...patch, updatedAt: new Date().toISOString() }
+      next[index] = updatedTask
+      return next
+    })
+    return notFound ? null : updatedTask
   },
 
   /** 删除任务:递归删除全部子孙任务(读改写在 transact 内,并发安全) */

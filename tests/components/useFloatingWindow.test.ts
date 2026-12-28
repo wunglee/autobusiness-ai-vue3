@@ -117,9 +117,35 @@ describe('useFloatingWindow 缩放', () => {
     up()
 
     win.startResize('n')
-    move(0, 50) // 期望 y=50,但 topOffset=64 → 钳到 64
-    expect(win.position.height).toBe(650)
+    move(0, 50) // y 钳到 topOffset=64,h 由底边反算:700-64=636
+    expect(win.position.height).toBe(636)
     expect(win.position.y).toBe(64)
+    up()
+  })
+
+  test('拖出左/上视口不无限膨胀(锚定右/下边界)', () => {
+    const { api: win } = mountWindow()
+    win.startResize('w')
+    move(-500, 0) // 拖出左缘:x=0,w=右边界600,不变成 1100
+    expect(win.position.x).toBe(0)
+    expect(win.position.width).toBe(600)
+    up()
+
+    win.startResize('n')
+    move(0, -500) // 拖出顶栏:y=64,h=700-64=636,不变成 1200
+    expect(win.position.y).toBe(64)
+    expect(win.position.height).toBe(636)
+    up()
+  })
+
+  test('w/h 恰好等于最小值时应用(等值边界)', () => {
+    // 杀变异:w >= minWidth 改成 > minWidth 时此用例必须红
+    const { api: win } = mountWindow({ minWidth: 400 })
+    win.startResize('w')
+    // 右边界 600,w=400 → x=200 恰好等于 minWidth
+    move(200, 0)
+    expect(win.position.width).toBe(400)
+    expect(win.position.x).toBe(200)
     up()
   })
 

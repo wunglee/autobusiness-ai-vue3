@@ -518,11 +518,8 @@ const handleConfirm = async () => {
     return
   }
 
-  // 检查剩余预算不能超过总预算
-  if (form.value.remainingBudget > form.value.budget) {
-    ElMessage.warning('剩余预算不能超过总预算')
-    return
-  }
+  // 注:剩余预算 ≤ 总预算由 el-input-number :max 在输入侧钳制保证,
+  // 此处不再重复检查(曾经的交叉检查因上游钳制恒不可达,已删)
 
   try {
     submitting.value = true

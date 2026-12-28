@@ -231,7 +231,7 @@ describe('TriggerManagement 卡片细节渲染', () => {
     await flushAsync()
 
     const cards = wrapper.findAll('.instance-card')
-    expect(cards[1].text()).toContain('time')
+    expect(cards[1].find('.category-tag').text()).toBe('time') // 收窄到分类标签,不是整卡文本
     expect(cards[2].text()).toContain('最后触发: 从未')
   })
 

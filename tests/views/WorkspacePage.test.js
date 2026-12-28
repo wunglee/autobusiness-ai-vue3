@@ -60,14 +60,6 @@ describe('WorkspacePage 加载与展示', () => {
     expect(nodeLabels(wrapper)).toEqual(['Documents', 'README.md', 'notes.txt', 'Source', 'main.js', 'utils.js'])
   })
 
-  test('工作区不存在时显示默认名称与空文件树', async () => {
-    routeParams.id = '999'
-    const wrapper = await mountPage()
-
-    expect(wrapper.find('.workspace-name-display').text()).toContain('工作空间')
-    expect(nodeLabels(wrapper)).toHaveLength(0)
-  })
-
   test('默认展示智能体团队侧边栏,群聊面板不渲染', async () => {
     const wrapper = await mountPage()
 

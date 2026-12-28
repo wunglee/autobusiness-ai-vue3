@@ -100,7 +100,9 @@ describe('TransitionEditor 基本信息编辑', () => {
     const wrapper = mountEditor()
     await wrapper.findAll('.editor-footer button').at(-1).trigger('click')
 
-    expect(wrapper.emitted('update')).toBeTruthy()
+    const updates = wrapper.emitted('update')
+    expect(updates).toHaveLength(1)
+    expect(updates[0][0]).toMatchObject({ id: 't1', name: '待办 → 进行中', fromStatus: 'todo', toStatus: 'doing' })
     expect(ElMessage.success).toHaveBeenCalledWith('转换规则已保存')
   })
 

@@ -11,19 +11,23 @@ function createLocalStorageStub() {
   Object.defineProperties(store, {
     getItem: {
       value: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
-      enumerable: false
+      enumerable: false,
+      configurable: true // 允许测试临时重定义(如注入配额失败)
     },
     setItem: {
       value: (k, v) => { store[k] = String(v) },
-      enumerable: false
+      enumerable: false,
+      configurable: true
     },
     removeItem: {
       value: (k) => { delete store[k] },
-      enumerable: false
+      enumerable: false,
+      configurable: true
     },
     clear: {
       value: () => { for (const k of Object.keys(store)) delete store[k] },
-      enumerable: false
+      enumerable: false,
+      configurable: true
     }
   })
   return store

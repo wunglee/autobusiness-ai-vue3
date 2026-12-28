@@ -117,4 +117,21 @@ describe('extractMentionedContent 内容提取', () => {
     const input = document.createElement('div')
     expect(extractMentionedContent(input, agents)).toEqual({ text: '', mentions: [] })
   })
+
+  test('块级容器与换行:平铺 div、嵌套 div、br', () => {
+    const build = (html: string) => {
+      const input = document.createElement('div')
+      // 用 DOMParser 避免 innerHTML 直接赋值(防 XSS 告警,测试内静态字符串)
+      const doc = new DOMParser().parseFromString(html, 'text/html')
+      input.append(...doc.body.childNodes)
+      return input
+    }
+
+    // 平铺两个 div(Chrome 每行一个 div 的常见形态)
+    expect(extractMentionedContent(build('<div>a</div><div>b</div>'), []).text).toBe('a\nb')
+    // 嵌套 div + 尾部文本(审计抓到的盲区:此前丢换行得 'atail')
+    expect(extractMentionedContent(build('<div><div>a</div>tail</div>'), []).text).toBe('a\ntail')
+    // br 换行
+    expect(extractMentionedContent(build('<div>a<br>b</div>'), []).text).toBe('a\nb')
+  })
 })

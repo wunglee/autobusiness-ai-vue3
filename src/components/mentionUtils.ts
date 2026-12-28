@@ -120,10 +120,12 @@ export function extractMentionedContent(input: HTMLElement, selectedAgents: Ment
       text += '\n'
       return
     }
-    // 块级容器(div/p):内容递归,边界补换行(首个容器不补)
+    // 块级容器(div/p):进入与离开都补换行(嵌套 div 是 Chrome 换行的真实形态),
+    // 结尾多出的换行由最后的 trim 收掉
     const isBlock = ['DIV', 'P'].includes(node.tagName)
     if (isBlock && text && !text.endsWith('\n')) text += '\n'
     node.childNodes.forEach(walk)
+    if (isBlock && text && !text.endsWith('\n')) text += '\n'
   }
   input.childNodes.forEach(walk)
 

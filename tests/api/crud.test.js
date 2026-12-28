@@ -99,4 +99,17 @@ describe('createCrud 通用集合操作', () => {
     expect(list).toHaveLength(4) // null 未覆盖写入
     expect(list.at(-1).name).toBe('事务新增')
   })
+
+  test('写失败传播给调用方,且队列不被毒死(下一次写仍成功)', async () => {
+    const spy = vi.spyOn(storage.driver, 'saveCollection')
+    spy.mockRejectedValueOnce(new Error('STORAGE_FULL'))
+
+    // 第一次写失败:错误随本次调用返回(不是静默)
+    await expect(crud.create({ name: '会失败' })).rejects.toThrow('STORAGE_FULL')
+
+    // 队列没有被失败毒死:下一次写正常完成
+    const created = await crud.create({ name: '复活' })
+    expect(created.name).toBe('复活')
+    expect((await crud.list()).map(i => i.name)).toContain('复活')
+  })
 })

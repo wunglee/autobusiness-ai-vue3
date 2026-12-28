@@ -91,13 +91,27 @@ describe('TaskDetail 属性编辑', () => {
     expect(updates.at(-1)[0].progress).toBe(60)
   })
 
-  test('负责人输入框编辑本地副本(v-model setter)', async () => {
+  test('负责人失焦时持久化(blur → emit update 带新值)', async () => {
     const wrapper = mountDetail()
-    const assigneeInput = wrapper.findAll('.attribute-item input')[0]
+    // attribute-item 顺序:状态(select)/负责人/进度/预算/剩余预算/时间*2/层级
+    const assigneeInput = wrapper.findAll('.attribute-item')[1].find('input')
     await assigneeInput.setValue('王五')
+    await assigneeInput.trigger('blur')
     await flushAsync()
-    // 本地副本被更新(不直接 emit,等 blur 类操作才提交 —— 如实断言当前行为)
-    expect(assigneeInput.element.value).toBe('王五')
+
+    const updates = wrapper.emitted('update')
+    expect(updates).toBeTruthy()
+    expect(updates.at(-1)[0].assignee).toBe('王五')
+  })
+
+  test('自定义属性失焦时持久化', async () => {
+    const wrapper = mountDetail()
+    const attrInput = wrapper.find('.custom-attrs-grid input')
+    await attrInput.setValue('prod')
+    await attrInput.trigger('blur')
+    await flushAsync()
+
+    expect(wrapper.emitted('update').at(-1)[0].attributes.env).toBe('prod')
   })
 
   test('预算下调时剩余预算自动收敛到新预算', async () => {

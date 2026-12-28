@@ -85,9 +85,11 @@ describe('ResizableDivider 拖拽分隔条', () => {
 
 describe('useNamedEntityActions 命名实体操作 hook', () => {
   test('handleCreate 确认时返回输入的名称', async () => {
+    // 用例自带输入,不依赖 messageStubs 的写死默认值
+    ElMessageBox.prompt.mockResolvedValueOnce({ value: '自定义空间名', action: 'confirm' })
     const { handleCreate } = useNamedEntityActions()
 
-    await expect(handleCreate()).resolves.toBe('新名称')
+    await expect(handleCreate()).resolves.toBe('自定义空间名')
     expect(ElMessageBox.prompt).toHaveBeenCalled()
   })
 
@@ -99,9 +101,10 @@ describe('useNamedEntityActions 命名实体操作 hook', () => {
   })
 
   test('handleRename 预填当前名称并返回新名称', async () => {
+    ElMessageBox.prompt.mockResolvedValueOnce({ value: '改名之后', action: 'confirm' })
     const { handleRename } = useNamedEntityActions()
 
-    await expect(handleRename('旧名称')).resolves.toBe('新名称')
+    await expect(handleRename('旧名称')).resolves.toBe('改名之后')
     const options = ElMessageBox.prompt.mock.calls.at(-1)[2]
     expect(options.inputValue).toBe('旧名称')
   })

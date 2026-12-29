@@ -71,7 +71,7 @@
           :key="child.id"
           :task="child"
           :task-type="getChildTaskType(child.typeId)"
-          :selected="child.id === selectedTaskIdValue"
+          :selected="String(child.id) === String(selectedTaskIdValue)"
           :expanded="expandedNodesValue[child.id] || false"
           @select="handleChildSelect"
           @toggle="handleChildToggle"
@@ -127,12 +127,12 @@ const expandedNodesValue = inject('expandedNodes', {})
 
 // 🔥 关键修复：计算子任务
 const childTasks = computed(() => {
-  return allTasksValue.value.filter(task => task.parentId === props.task.id)
+  return allTasksValue.value.filter(task => String(task.parentId) === String(props.task.id))
 })
 
 // 方法
 const getChildTaskType = (typeId) => {
-  return taskTypesValue.value.find(type => type.id === typeId)
+  return taskTypesValue.value.find(type => String(type.id) === String(typeId))
 }
 
 const getStatusColor = (status) => {

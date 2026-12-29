@@ -1,4 +1,4 @@
-import { createCrud } from './crud.js'
+import { createCrud, transact, genNumericId } from './crud.js'
 import { COLLECTIONS } from '@/storage/driver.js'
 
 const files = createCrud(COLLECTIONS.FILES)
@@ -30,6 +30,34 @@ export const filesetApi = {
     })
   },
 
+  /**
+   * 批量上传:一次读改写全部落库。
+   * 逐条 upload 是 N+1(N 次全量读+全量写,叠加模拟延迟可感到秒级卡顿)。
+   */
+  async uploadAll(entries) {
+    const createTime = nowText()
+    const created = []
+    await transact(COLLECTIONS.FILES, (all) => {
+      const baseId = genNumericId(all) // 数字 id;批量场景从基准值顺序递增
+      const next = all.slice()
+      entries.forEach(({ name, size = '-' }, i) => {
+        const ext = name.split('.').pop()?.toLowerCase() || ''
+        const item = {
+          id: baseId + i,
+          name,
+          path: `/uploads/files/${name}`,
+          size,
+          type: EXT_TYPE_MAP[ext] || '其他',
+          createTime
+        }
+        next.push(item)
+        created.push(item)
+      })
+      return next
+    })
+    return created
+  },
+
   // ---- 网址 ----
   listUrls: urls.list,
 
@@ -41,12 +69,14 @@ export const filesetApi = {
 
   removeUrl: urls.remove,
 
-  /** 批量删除(文件/网址通用) */
+  /** 批量删除:单次读改写(逐条 remove 是 N+1,中途失败还会留下半删状态) */
   async removeFiles(ids) {
-    for (const id of ids) await files.remove(id)
+    const idSet = new Set(ids.map(String))
+    await transact(COLLECTIONS.FILES, (all) => all.filter(f => !idSet.has(String(f.id))))
   },
 
   async removeUrls(ids) {
-    for (const id of ids) await urls.remove(id)
+    const idSet = new Set(ids.map(String))
+    await transact(COLLECTIONS.URLS, (all) => all.filter(u => !idSet.has(String(u.id))))
   }
 }

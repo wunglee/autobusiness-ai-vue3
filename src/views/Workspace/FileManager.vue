@@ -128,6 +128,7 @@ import {
 } from '@element-plus/icons-vue'
 
 import { useNamedEntityActions } from "@/components/useNamedEntityActions";
+import { isCancelError } from "@/components/isCancelError";
 
 const { handleRename, handleDelete } = useNamedEntityActions()
 
@@ -253,8 +254,9 @@ const createFolder = async () => {
     const name = folderName.trim()
     if (!name) return // 纯空格文件夹名不创建
     emit('create-folder', name)
-  } catch {
-    // 用户取消
+  } catch (e) {
+    if (isCancelError(e)) return // 用户取消
+    ElMessage.error('新建文件夹失败，请重试') // 非取消的真实错误不能静默吞掉
   }
 }
 
@@ -274,8 +276,9 @@ const createFile = async () => {
     const name = fileName.trim()
     if (!name) return // 纯空格文件名不创建
     emit('create-file', name)
-  } catch {
-    // 用户取消
+  } catch (e) {
+    if (isCancelError(e)) return // 用户取消
+    ElMessage.error('新建文件失败，请重试') // 非取消的真实错误不能静默吞掉
   }
 }
 

@@ -243,7 +243,7 @@ const filteredGlobalAgents = computed(() => {
   const keyword = searchKeyword.value.toLowerCase()
   return props.globalAgents.filter(agent => {
     // 排除已选中的
-    if (props.selectedAgentList.find(a => a.id === agent.id)) return false
+    if (props.selectedAgentList.find(a => String(a.id) === String(agent.id))) return false
 
     // 分类过滤
     if (selectedCategory.value && agent.category !== selectedCategory.value) return false

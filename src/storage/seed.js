@@ -349,6 +349,7 @@ export function createSeedData() {
     ],
 
     [COLLECTIONS.DATASOURCES]: [
+      // 演示用假凭证,非真实密码(仅原型;真实凭证的存储契约见 localDriver.js 头注释)
       { id: 1, name: '用户数据库', type: 'mysql', host: 'localhost', port: 3306, database: 'user_db', username: 'root', password: '123456', status: 'tested', description: '用户相关数据存储' },
       { id: 2, name: '产品数据库', type: 'postgresql', host: '192.168.1.100', port: 5432, database: 'product_db', username: 'admin', password: 'admin123', status: 'untested', description: '产品信息数据库' },
       { id: 3, name: 'Redis缓存', type: 'redis', host: 'redis.example.com', port: 6379, username: '', password: 'redis_pass', status: 'failed', description: '缓存数据库' }

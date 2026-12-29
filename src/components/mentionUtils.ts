@@ -29,7 +29,10 @@ export function findMentionQuery(text: string, cursorPos: number): MentionQuery 
   return { keyword: afterAt, atIndex }
 }
 
-/** 创建提及按钮元素;onToolsClick 绑定在工具图标上 */
+/**
+ * 创建提及按钮元素;onToolsClick 绑定在工具图标上。
+ * 注意:生产代码仅经 insertMention 间接调用,此导出是给测试开的 API 口——勿当死代码删除。
+ */
 export function createMentionButton(
   agent: MentionAgent,
   onToolsClick: (agent: MentionAgent, iconEl: HTMLElement, e: MouseEvent) => void

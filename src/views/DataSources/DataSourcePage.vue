@@ -275,7 +275,7 @@ const loadDatasourceList = async () => {
 const selectDatasource = (ds) => {
   // 切换时，如果有“未命名”未保存，自动删掉
   if (selectedDatasource.value && selectedDatasource.value.name === '未命名') {
-    const idx = datasourceList.value.findIndex(d => d.id === selectedDatasource.value.id)
+    const idx = datasourceList.value.findIndex(d => String(d.id) === String(selectedDatasource.value.id))
     if (idx > -1) datasourceList.value.splice(idx, 1)
   }
   selectedDatasource.value = ds
@@ -371,25 +371,30 @@ const testConnection = async () => {
     return
   }
   testing.value = true
-  const isDraft = !datasourceForm.id || datasourceForm.id === '__draft__'
-  const result = await datasourceApi.testConnection(isDraft ? null : datasourceForm.id, { ...datasourceForm })
-  testResult.success = result.success
-  testResult.message = result.message
-  testResult.details = result.details
-  datasourceForm.status = result.success ? 'tested' : 'failed'
-  if (!isDraft) {
-    await loadDatasourceList()
-    selectedDatasource.value = datasourceList.value.find(ds => ds.id === datasourceForm.id) || null
+  try {
+    const isDraft = !datasourceForm.id || datasourceForm.id === '__draft__'
+    const result = await datasourceApi.testConnection(isDraft ? null : datasourceForm.id, { ...datasourceForm })
+    testResult.success = result.success
+    testResult.message = result.message
+    testResult.details = result.details
+    datasourceForm.status = result.success ? 'tested' : 'failed'
+    if (!isDraft) {
+      await loadDatasourceList()
+      selectedDatasource.value = datasourceList.value.find(ds => ds.id === datasourceForm.id) || null
+    }
+    showTestResult.value = true
+  } catch {
+    ElMessage.error('测试失败，请重试')
+  } finally {
+    testing.value = false // api 抛错时按钮不能永久 loading
   }
-  testing.value = false
-  showTestResult.value = true
 }
 
 const handleCommand = async (command, datasource) => {
   switch (command) {
     case 'test':
       selectDatasource(datasource)
-      testConnection()
+      await testConnection() // 必须 await:floating promise 的异常无人接
       break
     case 'duplicate': {
       const copied = await datasourceApi.copy(datasource.id)

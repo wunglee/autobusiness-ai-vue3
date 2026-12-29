@@ -124,44 +124,6 @@ onBeforeUnmount(() => {
   document.removeEventListener('mouseup', handleMouseUp)
 })
 
-// 冲突检测方法（在释放时调用）
-// const checkAndResolveConflicts = (newPosition) => {
-//   // 检查与其他状态节点的冲突
-//   const conflicts = props.allStatuses.filter(s => {
-//     if (s.key === props.status.key) return false
-//
-//     const distance = Math.sqrt(
-//         Math.pow(s.position.x - newPosition.x, 2) +
-//         Math.pow(s.position.y - newPosition.y, 2)
-//     )
-//
-//     return distance < 120 // 如果距离小于120像素则认为冲突
-//   })
-//
-//   if (conflicts.length > 0) {
-//     // 自动调整冲突节点的位置
-//     conflicts.forEach((conflict, index) => {
-//       const angle = (index * 90) * (Math.PI / 180) // 每个冲突节点偏移不同角度
-//       const offsetDistance = 150
-//
-//       conflict.position.x = newPosition.x + Math.cos(angle) * offsetDistance
-//       conflict.position.y = newPosition.y + Math.sin(angle) * offsetDistance
-//
-//       // 确保不超出边界（使用实际画布尺寸）
-//       const canvasWidth = dragData?.canvasRect?.width || 800
-//       const canvasHeight = dragData?.canvasRect?.height || 600
-//
-//       conflict.position.x = Math.max(0, Math.min(conflict.position.x, canvasWidth - 100))
-//       conflict.position.y = Math.max(0, Math.min(conflict.position.y, canvasHeight - 60))
-//     })
-//
-//     // 通知父组件更新冲突节点
-//     emit('resolve-conflicts', conflicts)
-//
-//     ElMessage.success('已自动调整重叠节点位置')
-//   }
-// }
-
 // 拖拽事件处理
 const handleMouseMove = (e) => {
   if (!isDragging.value || !dragData) return

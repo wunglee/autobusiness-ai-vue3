@@ -1,4 +1,4 @@
-import { createCrud, transact } from './crud.js'
+import { createCrud, transact, genNumericId } from './crud.js'
 import { COLLECTIONS } from '@/storage/driver.js'
 
 const taskTypes = createCrud(COLLECTIONS.TASK_TYPES, { stringId: true })
@@ -62,8 +62,7 @@ export const taskTypeApi = {
     let created = null
 
     await transact(COLLECTIONS.TASK_TYPES, (all) => {
-      const numericIds = all.map(t => Number(t.id)).filter(Number.isFinite)
-      const id = String(numericIds.length > 0 ? Math.max(...numericIds) + 1 : 1)
+      const id = genNumericId(all, { stringId: true })
       const type = {
         id,
         name,
@@ -119,14 +118,16 @@ export const triggerApi = {
     })
   },
 
-  /** 删除:使用中的触发器禁止删除(业务规则) */
+  /** 删除:使用中的触发器禁止删除;校验与删除在同一 transact 内(读-检-写不分离) */
   async remove(id) {
-    const instance = await triggers.get(id)
-    if (!instance) return
-    if (instance.usageCount > 0) {
-      throw new Error('TRIGGER_IN_USE')
-    }
-    await triggers.remove(id)
+    await transact(COLLECTIONS.TRIGGERS, (all) => {
+      const index = all.findIndex(t => String(t.id) === String(id))
+      if (index === -1) return null // 不存在:无操作,不写库
+      if (all[index].usageCount > 0) {
+        throw new Error('TRIGGER_IN_USE')
+      }
+      return all.filter((_, i) => i !== index)
+    })
   },
 
   /** 测试触发器(模拟;延迟由 storage driver 承担) */

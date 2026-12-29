@@ -165,8 +165,8 @@ async function handleRenameAgent({ newName, ...agent }) {
   await agentApi.update(agent.id, { name: newName })
   await loadData()
   // 如果是当前选中的智能体，同步更新选中项
-  if (selectedAgent.value?.id === agent.id) {
-    selectedAgent.value = agents.value.find(a => a.id === agent.id) || null
+  if (String(selectedAgent.value?.id) === String(agent.id)) {
+    selectedAgent.value = agents.value.find(a => String(a.id) === String(agent.id)) || null
   }
   ElMessage.success('智能体重命名成功')
 }
@@ -176,7 +176,7 @@ async function handleDeleteAgent(agent) {
   await loadData()
 
   // 如果删除的是当前选中的智能体，选择同分类下的第一个智能体
-  if (selectedAgent.value?.id === agent.id) {
+  if (String(selectedAgent.value?.id) === String(agent.id)) {
     selectedAgent.value = agents.value.find(a => a.categoryId === selectedCategory.value) || null
   }
 

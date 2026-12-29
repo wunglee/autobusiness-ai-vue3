@@ -124,7 +124,7 @@ export const workspaceApi = {
     })
   },
 
-  /** 复制工作区:重置状态与进度 */
+  /** 复制工作区:重置状态/进度/任务与成员计数(实体不复制,计数必须归零);文件树随副本深拷贝 */
   async duplicate(id) {
     const source = await workspaces.get(id)
     if (!source) return null
@@ -134,7 +134,10 @@ export const workspaceApi = {
       name: `${source.name} (副本)`,
       status: 'pending',
       progress: 0,
-      updateTime: '刚刚'
+      taskCount: 0,
+      agentCount: 0,
+      updateTime: '刚刚',
+      files: JSON.parse(JSON.stringify(source.files || [])) // 深拷贝,副本与源不共享文件树引用
     })
   },
 
@@ -193,14 +196,10 @@ export const workspaceApi = {
     return categories.update(id, { name })
   },
 
-  /** 删除分类:该分类下的工作区变为未分类(id 比较与 crud 全层一致,字符串化) */
+  /** 删除分类:该分类下的工作区单次读改写置为未分类(逐条 update 会放大模拟延迟) */
   async removeCategory(id) {
-    const list = await workspaces.list()
-    for (const ws of list) {
-      if (String(ws.categoryId) === String(id)) {
-        await workspaces.update(ws.id, { categoryId: null })
-      }
-    }
+    await transact(COLLECTIONS.WORKSPACES, (all) =>
+      all.map(ws => String(ws.categoryId) === String(id) ? { ...ws, categoryId: null } : ws))
     await categories.remove(id)
   }
 }

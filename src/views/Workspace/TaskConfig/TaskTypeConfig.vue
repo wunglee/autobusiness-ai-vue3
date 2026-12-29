@@ -159,12 +159,15 @@ const handleDeleteType = async (typeId) => {
 const handleUpdateType = (updatedType) => {
   const index = taskTypes.value.findIndex(type => type.id === updatedType.id)
   if (index > -1) {
-    taskTypes.value[index] = { ...updatedType, updatedAt: new Date() }
+    taskTypes.value[index] = { ...updatedType, updatedAt: new Date().toISOString() }
   }
 }
 
-const handleSaveType = () => {
-  ElMessage.success('任务类型已保存')
+// TypeEditor 的「保存」:弹窗是草稿语义(持久化只在「保存所有配置」),
+// 这里把校验通过的编辑落入本地草稿,提示语必须说清尚未持久化
+const handleSaveType = (updatedType) => {
+  handleUpdateType(updatedType)
+  ElMessage.success('已应用到当前配置，点击「保存所有配置」后生效')
 }
 
 const handleReset = async () => {

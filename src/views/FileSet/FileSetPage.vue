@@ -259,10 +259,8 @@ const uploadFiles = () => {
 
 const handleFileUpload = async (event) => {
   const files = Array.from(event.target.files)
-  // 类型推断与路径生成在 filesetApi.upload;大小格式化是展示逻辑
-  for (const file of files) {
-    await filesetApi.upload(file.name, formatFileSize(file.size))
-  }
+  // 类型推断与路径生成在 filesetApi;大小格式化是展示逻辑;批量上传一次落库(非逐条)
+  await filesetApi.uploadAll(files.map(f => ({ name: f.name, size: formatFileSize(f.size) })))
   await loadFileList()
   ElMessage.success(`成功上传 ${files.length} 个文件`)
   event.target.value = ''
@@ -331,6 +329,14 @@ const saveUrl = async () => {
     ElMessage.warning('请填写名称和网址')
     return
   }
+  // 仅允许 http/https 落库,挡住 javascript:/data: 等危险 scheme
+  try {
+    const { protocol } = new URL(urlForm.value.url.trim())
+    if (protocol !== 'http:' && protocol !== 'https:') throw new Error('bad scheme')
+  } catch {
+    ElMessage.warning('网址格式不正确(仅支持 http/https)')
+    return
+  }
   if (editingUrl.value) {
     await filesetApi.updateUrl(editingUrl.value.id, { ...urlForm.value })
     ElMessage.success('网址更新成功')
@@ -343,7 +349,7 @@ const saveUrl = async () => {
 }
 
 const openUrl = (url) => {
-  window.open(url, '_blank')
+  window.open(url, '_blank', 'noopener')
 }
 
 const deleteUrl = async (url) => {

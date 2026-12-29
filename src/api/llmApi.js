@@ -3,7 +3,8 @@ import { COLLECTIONS } from '@/storage/driver.js'
 
 const llms = createCrud(COLLECTIONS.LLMS)
 
-const DEFAULTS = {
+/** LLM 配置默认值(单点定义;页面表单初始化/编辑回显/新建 reset 全部引用这里) */
+export const LLM_DEFAULTS = {
   temperature: 0.7,
   maxTokens: 4096,
   topP: 1.0,
@@ -30,12 +31,13 @@ export const llmApi = {
   remove: llms.remove,
 
   async create(data) {
-    return llms.create({ ...DEFAULTS, ...data, type: getProviderType(data.url) })
+    return llms.create({ ...LLM_DEFAULTS, ...data, type: getProviderType(data.url) })
   },
 
   async update(id, patch) {
     const next = { ...patch }
-    if (patch.url) next.type = getProviderType(patch.url)
+    // 显式传了 url(包括清空为 '')才重算厂商类型;falsy 判断会在清空时残留旧类型
+    if ('url' in patch) next.type = getProviderType(patch.url)
     return llms.update(id, next)
   },
 

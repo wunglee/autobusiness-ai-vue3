@@ -226,6 +226,8 @@ import {
   FolderOpened
 } from '@element-plus/icons-vue'
 import TaskKanban from './TaskKanban.vue'
+import { formatDate } from '@/utils/format.js'
+import { getBudgetColor, BUDGET_WARN_THRESHOLD } from '@/utils/budget.js'
 
 // Props
 const props = defineProps({
@@ -272,32 +274,17 @@ const budgetUsagePercentage = computed(() => {
 })
 
 const budgetWarning = computed(() => {
-  return budgetUsagePercentage.value > 80
+  return budgetUsagePercentage.value > BUDGET_WARN_THRESHOLD
 })
 
-const budgetProgressColor = computed(() => {
-  const percentage = budgetUsagePercentage.value
-  if (percentage > 90) return '#f56c6c'
-  if (percentage > 70) return '#e6a23c'
-  return '#67c23a'
-})
+const budgetProgressColor = computed(() => getBudgetColor(budgetUsagePercentage.value))
 
 // 监听任务变化
 watch(() => props.task, (newTask) => {
   localTask.value = { ...newTask, attributes: { ...(newTask.attributes || {}) } }
 }, { immediate: true })
 
-// 方法
-const formatDate = (date) => {
-  if (!date) return '-'
-  return new Date(date).toLocaleString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  })
-}
+// 方法(formatDate 由 @/utils/format.js 导入)
 
 const handleEdit = () => {
   emit('edit', props.task)

@@ -61,6 +61,7 @@
             @input="handleInput"
             @keydown="handleKeyDown"
             @blur="handleBlur"
+            @paste="handlePaste"
             :placeholder="inputPlaceholder"
         ></div>
         <el-button
@@ -299,6 +300,14 @@ const handleBlur = () => {
   setTimeout(() => {
     showMentionMenu.value = false
   }, 200)
+}
+
+// 粘贴只进纯文本:contenteditable 默认会把富文本 HTML 直接插入活动 DOM,
+// 含 <img onerror> 之类的粘贴内容会立即执行(self-XSS),进而可被利用窃取 localStorage
+const handlePaste = (e) => {
+  e.preventDefault()
+  const text = e.clipboardData?.getData('text/plain') || ''
+  document.execCommand('insertText', false, text)
 }
 
 // 显示@提及菜单

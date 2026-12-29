@@ -34,6 +34,16 @@ export const transact = (collection, fn) =>
   })
 
 /**
+ * 数字 id 生成(max+1);stringId 时返回字符串。
+ * taskApi/taskTypeApi/filesetApi 的手工 id 场景统一走这里(三处独立实现曾并存,drift 风险)。
+ */
+export const genNumericId = (items, { stringId = false } = {}) => {
+  const numericIds = items.map(i => Number(i.id)).filter(n => Number.isFinite(n))
+  const next = numericIds.length > 0 ? Math.max(...numericIds) + 1 : 1
+  return stringId ? String(next) : next
+}
+
+/**
  * 通用集合 CRUD 工厂:在存储驱动之上实现单条操作语义。
  * id 比较统一用字符串化,兼容数字 id 与字符串 id 混用。
  *
@@ -41,11 +51,7 @@ export const transact = (collection, fn) =>
  * @param {{ stringId?: boolean }} [options] stringId: 生成字符串 id(任务等树形数据用)
  */
 export function createCrud(collection, options = {}) {
-  const genId = (items) => {
-    const numericIds = items.map(i => Number(i.id)).filter(n => Number.isFinite(n))
-    const next = numericIds.length > 0 ? Math.max(...numericIds) + 1 : 1
-    return options.stringId ? String(next) : next
-  }
+  const genId = (items) => genNumericId(items, { stringId: options.stringId })
 
   return {
     /** @returns {Promise<Array>} */

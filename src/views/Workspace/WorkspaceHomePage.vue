@@ -10,7 +10,7 @@
             v-for="cat in categories"
             :key="cat.id"
             class="category-item"
-            :class="{ active: activeCategoryId === cat.id }"
+            :class="{ active: String(activeCategoryId) === String(cat.id) }"
             @click="activeCategoryId = cat.id"
         >
           <div class="category-info">
@@ -292,7 +292,7 @@ async function handleCategoryCommand(cmd, cat) {
     if (confirmed) {
       // 删除分类后,其下工作区由 api 层置为未分类
       await workspaceApi.removeCategory(cat.id)
-      if (activeCategoryId.value === cat.id) {
+      if (String(activeCategoryId.value) === String(cat.id)) {
         activeCategoryId.value = null
       }
       await loadData()

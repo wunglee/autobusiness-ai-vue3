@@ -49,7 +49,7 @@
             :key="task.id"
             :task="task"
             :task-type="getTaskType(task.typeId)"
-            :selected="selectedTaskId === task.id"
+            :selected="String(selectedTaskId) === String(task.id)"
             :expanded="expandedNodes[task.id]"
             @select="handleSelect"
             @toggle="handleToggle"
@@ -175,7 +175,7 @@ provide('expandedNodes', expandedNodes)
 
 // 方法
 const getTaskType = (typeId) => {
-  return props.taskTypes.find(type => type.id === typeId)
+  return props.taskTypes.find(type => String(type.id) === String(typeId))
 }
 
 const handleSelect = (task) => {

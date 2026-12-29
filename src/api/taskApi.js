@@ -1,4 +1,4 @@
-import { createCrud, transact } from './crud.js'
+import { createCrud, transact, genNumericId } from './crud.js'
 import { COLLECTIONS } from '@/storage/driver.js'
 
 const tasks = createCrud(COLLECTIONS.TASKS, { stringId: true })
@@ -26,9 +26,8 @@ export const taskApi = {
     let created = null
 
     await transact(COLLECTIONS.TASKS, async (all) => {
-      // id 与 crud.genId 同语义:数字 max+1 的字符串
-      const numericIds = all.map(t => Number(t.id)).filter(n => Number.isFinite(n))
-      const id = String(numericIds.length > 0 ? Math.max(...numericIds) + 1 : 1)
+      // id 与 crud 同语义:数字 max+1 的字符串
+      const id = genNumericId(all, { stringId: true })
 
       // 初始状态:类型定义里的 initial 状态——
       // 不写 status 的任务在带 transitions 的类型下会被 changeStatus 永久锁死

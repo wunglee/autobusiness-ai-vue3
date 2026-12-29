@@ -162,17 +162,18 @@ const selectedTask = computed(() => {
 
 const selectedTaskType = computed(() => {
   if (!selectedTask.value) return null
-  return taskTypes.value.find(type => type.id === selectedTask.value.typeId)
+  return taskTypes.value.find(type => String(type.id) === String(selectedTask.value.typeId))
 })
 
 const editingTaskType = computed(() => {
   if (!editingTask.value) return null
-  return taskTypes.value.find(type => type.id === editingTask.value.typeId)
+  return taskTypes.value.find(type => String(type.id) === String(editingTask.value.typeId))
 })
 
 const childTasks = computed(() => {
   if (!selectedTask.value) return []
-  return tasks.value.filter(task => task.parentId === selectedTask.value.id)
+  // id 类型不纯(种子数字 id / 新建字符串 id),比较必须字符串化,否则父子查询静默查空
+  return tasks.value.filter(task => String(task.parentId) === String(selectedTask.value.id))
 })
 
 const currentPath = computed(() => {
@@ -193,7 +194,7 @@ const findTaskById = (taskList, id) => {
   if (!id) return null
 
   for (const task of taskList) {
-    if (task.id === id) return task
+    if (String(task.id) === String(id)) return task
   }
   return null
 }
@@ -241,7 +242,12 @@ const handleCreateChildTask = async (parentTask, payload = null) => {
       await loadTasks()
       ElMessage.success('任务已创建')
     } catch (e) {
-      ElMessage.error('创建失败，请重试')
+      // api 的语义错误码要翻译成用户可读的原因,不能一句「创建失败」掩盖
+      if (e?.message === 'ILLEGAL_CHILD_TYPE') {
+        ElMessage.warning('该任务类型不允许作为此父任务的子任务，请检查类型的 allowedChildTypes 配置')
+      } else {
+        ElMessage.error('创建失败，请重试')
+      }
     }
     return
   }
@@ -266,7 +272,7 @@ const handleDeleteTask = async (task) => {
     await taskApi.remove(task.id)
 
     // 如果删除的是当前选中的任务，清空选中状态
-    if (selectedTaskId.value === task.id) {
+    if (String(selectedTaskId.value) === String(task.id)) {
       selectedTaskId.value = null
     }
 

@@ -125,6 +125,8 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { Collection, Grid } from '@element-plus/icons-vue'
+import { formatDate } from '@/utils/format.js'
+import { getBudgetColor, BUDGET_WARN_THRESHOLD } from '@/utils/budget.js'
 
 // Props
 const props = defineProps({
@@ -183,7 +185,7 @@ const budgetUsagePercentage = computed(() => {
 })
 
 const budgetWarning = computed(() => {
-  return budgetUsagePercentage.value > 80
+  return budgetUsagePercentage.value > BUDGET_WARN_THRESHOLD
 })
 
 const isOverdue = computed(() => {
@@ -247,12 +249,6 @@ const getProgressColor = (progress) => {
   return '#909399'
 }
 
-const getBudgetColor = (percentage) => {
-  if (percentage > 90) return '#f56c6c'
-  if (percentage > 70) return '#e6a23c'
-  return '#67c23a'
-}
-
 const getAttributeDisplayValue = (attr) => {
   let value = attr.value
   if (attr.type === 'date' && value) {
@@ -269,11 +265,6 @@ const getAvatarUrl = (assignee) => {
 const getAssigneeInitial = (assignee) => {
   if (!assignee) return '?'
   return assignee.charAt(0).toUpperCase()
-}
-
-const formatDate = (date) => {
-  if (!date) return '-'
-  return new Date(date).toLocaleString('zh-CN')
 }
 
 const getRelativeTime = (date) => {

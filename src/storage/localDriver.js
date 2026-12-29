@@ -1,5 +1,9 @@
 import { createSeedData } from './seed.js'
 
+// 安全契约(原型限定):datasources 的 password、llms 的 token 以明文 JSON 落 localStorage,
+// 仅为「无后端单机原型」的权宜。接 httpDriver 后凭证不得落前端——由后端持有,
+// 前端只保存引用 id;回显表单时后端应返回掩码(当前 DataSourcePage 会回填 password,上线前必须改)。
+
 const KEY_PREFIX = 'wakeai:v1:'
 const SEED_FLAG = `${KEY_PREFIX}seeded`
 

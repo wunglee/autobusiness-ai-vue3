@@ -1,4 +1,4 @@
-import { createCrud } from './crud.js'
+import { createCrud, transact } from './crud.js'
 import { COLLECTIONS } from '@/storage/driver.js'
 
 const agents = createCrud(COLLECTIONS.AGENTS, { stringId: true })
@@ -41,21 +41,10 @@ export const agentApi = {
     return categories.update(id, { name })
   },
 
-  /** 删除分类:级联删除该分类下的全部智能体(循环后补漏,防并发新建的孤儿) */
+  /** 删除分类:级联删除该分类下的全部智能体(transact 单次读改写;写队列内快照无并发交错,无需补漏循环) */
   async removeCategory(id) {
-    const list = await agents.list()
-    for (const agent of list) {
-      if (String(agent.categoryId) === String(id)) {
-        await agents.remove(agent.id)
-      }
-    }
-    // 补漏:list 快照与删除之间可能有并发 create 落入该分类
-    const stragglers = await agents.list()
-    for (const agent of stragglers) {
-      if (String(agent.categoryId) === String(id)) {
-        await agents.remove(agent.id)
-      }
-    }
+    await transact(COLLECTIONS.AGENTS, (all) =>
+      all.filter(a => String(a.categoryId) !== String(id)))
     await categories.remove(id)
   }
 }

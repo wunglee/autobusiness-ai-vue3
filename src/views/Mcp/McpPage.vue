@@ -224,7 +224,6 @@ const serviceConfig = reactive({
 onMounted(() => {
   loadMcpServers()
   loadMcpServices()
-  loadLogs()
   resetServiceConfig()
 })
 
@@ -238,35 +237,6 @@ const loadMcpServers = async () => {
 
 const loadMcpServices = async () => {
   mcpServices.value = await mcpApi.listServices()
-}
-
-const loadLogs = () => {
-  logs.value = [
-    {
-      id: 1,
-      time: '2024-01-15 10:30:25',
-      level: 'info',
-      message: 'MCP客户端启动成功'
-    },
-    {
-      id: 2,
-      time: '2024-01-15 10:30:26',
-      level: 'info',
-      message: '连接到服务器: http://localhost:8080'
-    },
-    {
-      id: 3,
-      time: '2024-01-15 10:30:27',
-      level: 'warn',
-      message: '服务 WebScraper 配置不完整'
-    },
-    {
-      id: 4,
-      time: '2024-01-15 10:30:28',
-      level: 'error',
-      message: '服务 ImageProcessor 启动失败'
-    }
-  ]
 }
 
 const selectServer = (server) => {

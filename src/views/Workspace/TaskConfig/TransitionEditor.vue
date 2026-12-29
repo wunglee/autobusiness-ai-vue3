@@ -49,7 +49,7 @@
         <div v-if="localTransition.triggerInstances && localTransition.triggerInstances.length > 0" class="trigger-instances">
           <div
               v-for="(instance, index) in localTransition.triggerInstances"
-              :key="index"
+              :key="instance.id ?? index"
               class="trigger-instance"
           >
             <div class="instance-header">
@@ -204,7 +204,7 @@
 
               <div
                   v-for="(condition, index) in instanceForm.conditions"
-                  :key="index"
+                  :key="condition.id ?? index"
                   class="condition-builder-item"
               >
                 <el-select
@@ -538,8 +538,8 @@ const saveTriggerInstance = () => {
     // 编辑现有配置
     localTransition.value.triggerInstances[editingInstanceIndex.value] = { ...instanceForm.value }
   } else {
-    // 添加新配置
-    localTransition.value.triggerInstances.push({ ...instanceForm.value })
+    // 添加新配置:id 供 :key 稳定追踪(删中间行时 DOM 不复用错位)
+    localTransition.value.triggerInstances.push({ id: crypto.randomUUID(), ...instanceForm.value })
   }
 
   handleChange()
@@ -549,6 +549,7 @@ const saveTriggerInstance = () => {
 
 const addCondition = () => {
   instanceForm.value.conditions.push({
+    id: crypto.randomUUID(), // 稳定 :key;删中间行时 el-select 内部状态不错位
     attribute: '',
     operator: 'eq',
     value: ''

@@ -364,7 +364,7 @@ import {
   CircleClose,
   CopyDocument
 } from '@element-plus/icons-vue'
-import { llmApi } from '@/api'
+import { llmApi, LLM_DEFAULTS } from '@/api'
 import { isCancelError } from '@/components/isCancelError.js'
 
 // 响应式数据
@@ -375,24 +375,19 @@ const testing = ref(false)
 const saving = ref(false)
 const showTestResult = ref(false)
 
-// status: "untested" | "tested" | "failed"
-const llmForm = reactive({
+/** 空表单:默认值单点定义在 llmApi.LLM_DEFAULTS,此处的副本曾静默漂移 */
+const emptyLlmForm = () => ({
   id: null,
   name: '',
   url: '',
   token: '',
   model: '',
-  temperature: 0.7,
-  maxTokens: 4096,
-  topP: 1.0,
-  frequencyPenalty: 0.0,
-  presencePenalty: 0.0,
-  systemPrompt: '',
   description: '',
-  timeout: 30,
-  retries: 3,
-  status: 'untested'
+  ...LLM_DEFAULTS
 })
+
+// status: "untested" | "tested" | "failed"
+const llmForm = reactive(emptyLlmForm())
 
 const testResult = reactive({
   success: false,
@@ -416,24 +411,11 @@ const loadLlmList = async () => {
 const selectLlm = (llm) => {
   isCreating.value = false
   selectedLlm.value = llm
-  // 填充表单(假值合法:temperature=0 是确定性输出,不能 || 回填)
-  Object.assign(llmForm, {
-    id: llm.id,
-    name: llm.name,
-    url: llm.url,
-    token: llm.token || '',
-    model: llm.model,
-    temperature: llm.temperature ?? 0.7,
-    maxTokens: llm.maxTokens ?? 4096,
-    topP: llm.topP ?? 1.0,
-    frequencyPenalty: llm.frequencyPenalty ?? 0.0,
-    presencePenalty: llm.presencePenalty ?? 0.0,
-    systemPrompt: llm.systemPrompt || '',
-    description: llm.description || '',
-    timeout: llm.timeout || 30,
-    retries: llm.retries || 3,
-    status: llm.status || 'untested'
-  })
+  // 先铺默认值再覆盖实值:假值合法(temperature=0 是确定性输出,不能 || 回填)
+  Object.assign(llmForm, emptyLlmForm())
+  for (const [key, value] of Object.entries(llm)) {
+    if (key in llmForm && value !== null && value !== undefined && value !== '') llmForm[key] = value
+  }
 }
 
 // 表单内容变化时，状态恢复为“待测试”
@@ -447,23 +429,7 @@ const onFormChange = () => {
 const addLlm = () => {
   selectedLlm.value = null
   isCreating.value = true // 「新增」时表单也要可见(否则用户无处可填)
-  Object.assign(llmForm, {
-    id: null,
-    name: '',
-    url: '',
-    token: '',
-    model: '',
-    temperature: 0.7,
-    maxTokens: 4096,
-    topP: 1.0,
-    frequencyPenalty: 0.0,
-    presencePenalty: 0.0,
-    systemPrompt: '',
-    description: '',
-    timeout: 30,
-    retries: 3,
-    status: 'untested'
-  })
+  Object.assign(llmForm, emptyLlmForm())
 }
 
 const saveLlm = async () => {
@@ -490,7 +456,7 @@ const saveLlm = async () => {
       isCreating.value = false
     }
     await loadLlmList()
-    selectedLlm.value = llmList.value.find(l => l.id === llmForm.id) || null
+    selectedLlm.value = llmList.value.find(l => String(l.id) === String(llmForm.id)) || null
   } catch (e) {
     ElMessage.error('保存失败，请重试')
   } finally {
@@ -505,28 +471,31 @@ const testConnection = async () => {
   }
 
   testing.value = true
+  try {
+    const result = await llmApi.testConnection(llmForm.id, { ...llmForm })
+    testResult.success = result.success
+    testResult.message = result.message
+    testResult.response = result.response
+    testResult.error = result.error
+    llmForm.status = result.success ? 'tested' : 'failed'
 
-  const result = await llmApi.testConnection(llmForm.id, { ...llmForm })
-  testResult.success = result.success
-  testResult.message = result.message
-  testResult.response = result.response
-  testResult.error = result.error
-  llmForm.status = result.success ? 'tested' : 'failed'
-
-  if (llmForm.id) {
-    await loadLlmList()
-    selectedLlm.value = llmList.value.find(l => l.id === llmForm.id) || null
+    if (llmForm.id) {
+      await loadLlmList()
+      selectedLlm.value = llmList.value.find(l => String(l.id) === String(llmForm.id)) || null
+    }
+    showTestResult.value = true
+  } catch {
+    ElMessage.error('测试失败，请重试')
+  } finally {
+    testing.value = false // api 抛错时按钮不能永久 loading
   }
-
-  testing.value = false
-  showTestResult.value = true
 }
 
 const handleLlmCommand = async (command, llm) => {
   switch (command) {
     case 'test':
       selectLlm(llm)
-      testConnection()
+      await testConnection() // 必须 await:floating promise 的异常无人接
       break
 
     case 'edit':

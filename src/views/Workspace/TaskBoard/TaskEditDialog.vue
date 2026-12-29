@@ -300,6 +300,7 @@ import { ref, computed, watch, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Warning } from '@element-plus/icons-vue'
 import { agentApi } from '@/api'
+import { formatDate } from '@/utils/format.js'
 
 // Props
 const props = defineProps({
@@ -488,17 +489,6 @@ const getAttributeRules = (attr) => {
   return rules
 }
 
-const formatDate = (date) => {
-  if (!date) return '-'
-  return new Date(date).toLocaleString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  })
-}
-
 const handleCancel = () => {
   visible.value = false
 }
@@ -525,7 +515,7 @@ const handleConfirm = async () => {
   const updatedTask = {
     ...props.task,
     ...form.value,
-    updatedAt: new Date()
+    updatedAt: new Date().toISOString() // 与 api 层 ISO 约定一致(Date 对象会污染数据类型)
   }
 
   emit('confirm', updatedTask) // 弹窗不自行关闭:父组件落库成功才关,失败时表单不丢

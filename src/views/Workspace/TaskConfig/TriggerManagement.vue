@@ -503,15 +503,28 @@ const editInstance = (instance) => {
 }
 
 const duplicateInstance = async (instance) => {
-  await triggerApi.copy(instance.id)
-  await loadInstances()
-  ElMessage.success('触发器实例复制成功')
+  try {
+    const copied = await triggerApi.copy(instance.id)
+    if (!copied) {
+      // api 返回 null:源实例已不存在,不能报假成功
+      ElMessage.error('复制失败：实例不存在')
+      return
+    }
+    await loadInstances()
+    ElMessage.success('触发器实例复制成功')
+  } catch {
+    ElMessage.error('复制失败，请重试')
+  }
 }
 
 const testInstance = async (instance) => {
-  ElMessage.info(`正在测试触发器实例 "${instance.name}"...`)
-  await triggerApi.test(instance.id)
-  ElMessage.success('触发器实例测试成功')
+  try {
+    ElMessage.info(`正在测试触发器实例 "${instance.name}"...`)
+    await triggerApi.test(instance.id)
+    ElMessage.success('触发器实例测试成功')
+  } catch {
+    ElMessage.error('测试失败，请重试')
+  }
 }
 
 const deleteInstance = async (instance) => {

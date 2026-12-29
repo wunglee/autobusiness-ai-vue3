@@ -5,9 +5,13 @@
         class="agent-category-list-wrap"
         :style="{ width: categoryWidth + 'px' }"
     >
-      <AgentCategoryList
-          :categories="categories"
-          :selected="selectedCategory"
+      <!-- class 透传保留旧根类名(测试选择器锁定 .agent-category-list/.agent-list) -->
+      <NamedEntityList
+          class="agent-category-list"
+          :items="categories"
+          :selected-id="selectedCategory"
+          entity-label="分类"
+          header-title="分类"
           @select="handleSelectCategory"
           @add="handleAddCategory"
           @rename="handleRenameCategory"
@@ -19,9 +23,12 @@
         class="agent-list-wrap"
         :style="{ width: listWidth + 'px' }"
     >
-      <AgentList
-          :agents="filteredAgents"
-          :selected="selectedAgent"
+      <NamedEntityList
+          class="agent-list"
+          :items="filteredAgents"
+          :selected-id="selectedAgent?.id"
+          entity-label="智能体"
+          header-title="名称"
           @select="handleSelectAgent"
           @add="handleAddAgent"
           @rename="handleRenameAgent"
@@ -54,8 +61,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import AgentCategoryList from '@/views/AgentConfig/AgentCategoryList.vue'
-import AgentList from '@/views/AgentConfig/AgentList.vue'
+import NamedEntityList from '@/views/AgentConfig/NamedEntityList.vue'
 import AgentConfigTabs from '@/views/AgentConfig/AgentConfigTabs.vue'
 import ResizableDivider from '@/components/ResizableDivider.vue'
 import { agentApi } from '@/api'
@@ -102,10 +108,10 @@ function onDragSiderDivider(deltaX) {
   }
 }
 
-function handleSelectCategory(id) {
-  selectedCategory.value = id
+function handleSelectCategory(category) {
+  selectedCategory.value = category.id
   // 切换分类时自动选择该分类下的第一个智能体
-  const firstAgent = agents.value.find(a => a.categoryId === id)
+  const firstAgent = agents.value.find(a => String(a.categoryId) === String(category.id))
   selectedAgent.value = firstAgent || null
 }
 
@@ -126,21 +132,21 @@ async function handleDeleteCategory(category) {
   await agentApi.removeCategory(category.id)
 
   // 如果删除的是当前选中的分类，切换到第一个分类
-  if (selectedCategory.value === category.id) {
+  if (String(selectedCategory.value) === String(category.id)) {
     selectedCategory.value = null
     selectedAgent.value = null
   }
   await loadData()
   if (!selectedCategory.value && categories.value.length > 0) {
     selectedCategory.value = categories.value[0].id
-    selectedAgent.value = agents.value.find(a => a.categoryId === selectedCategory.value) || null
+    selectedAgent.value = agents.value.find(a => String(a.categoryId) === String(selectedCategory.value)) || null
   }
 
   ElMessage.success('分类已删除')
 }
 
 const filteredAgents = computed(() =>
-    agents.value.filter(a => a.categoryId === selectedCategory.value)
+    agents.value.filter(a => String(a.categoryId) === String(selectedCategory.value))
 )
 
 function handleSelectAgent(agent) {

@@ -1,20 +1,20 @@
 <template>
-  <div class="agent-category-list">
+  <div class="named-entity-list">
     <div class="list-header">
-      <h3>分类</h3>
+      <h3>{{ headerTitle }}</h3>
     </div>
     <div class="list-items">
       <div
-          v-for="cat in categories"
-          :key="cat.id"
-          :class="['list-item', { selected: cat.id === selected }]"
-          @click="$emit('select', cat.id)"
+          v-for="item in items"
+          :key="item.id"
+          :class="['list-item', { selected: String(item.id) === String(selectedId) }]"
+          @click="emit('select', item)"
       >
         <div class="item-content">
-          <span class="item-name">{{ cat.name }}</span>
+          <span class="item-name">{{ item.name }}</span>
           <el-dropdown trigger="click" @command="cmd => {
-            if (cmd==='rename') onRename(cat)
-            else if (cmd==='delete') onDelete(cat)
+            if (cmd==='rename') onRename(item)
+            else if (cmd==='delete') onDelete(item)
           }" size="small">
             <el-icon class="more-icon" :size="16" @click.stop>
               <MoreFilled />
@@ -39,7 +39,7 @@
       <el-button
           size="small"
           :icon="Plus"
-          @click="$emit('add')"
+          @click="emit('add')"
       >
         新增
       </el-button>
@@ -53,34 +53,41 @@ import { MoreFilled, Plus, Edit, Delete } from '@element-plus/icons-vue'
 
 const { handleRename, handleDelete } = useNamedEntityActions()
 
-defineProps(['categories', 'selected'])
+// AgentList/AgentCategoryList 的合并件:两者曾 168/190 行逐字相同,
+// 差异只有文案(entityLabel/headerTitle)——复制粘贴孪生是"改一处忘一处"的定时炸弹
+const props = defineProps({
+  items: { type: Array, default: () => [] },
+  selectedId: { type: [String, Number], default: null },
+  entityLabel: { type: String, required: true },
+  headerTitle: { type: String, required: true }
+})
+
+// select 统一发对象(D3 一致性:同页面 select/delete 曾一个发 id 一个发对象)
 const emit = defineEmits(['select', 'add', 'rename', 'delete'])
 
-// 重命名
-const onRename = async (category) => {
-  const newName = await handleRename(category.name, {
-    title: '重命名分类',
-    label: '请输入新的分类名称'
+const onRename = async (item) => {
+  const newName = await handleRename(item.name, {
+    title: `重命名${props.entityLabel}`,
+    label: `请输入新的${props.entityLabel}名称`
   })
-  if (newName && newName !== category.name) {
-    emit('rename', { ...category, newName })
+  if (newName && newName !== item.name) {
+    emit('rename', { ...item, newName })
   }
 }
 
-// 删除
-const onDelete = async (category) => {
-  const confirmed = await handleDelete(category.name, {
-    title: '删除分类',
-    message: `确定要删除分类 "${category.name}" 吗？`
+const onDelete = async (item) => {
+  const confirmed = await handleDelete(item.name, {
+    title: `删除${props.entityLabel}`,
+    message: `确定要删除${props.entityLabel} "${item.name}" 吗？`
   })
   if (confirmed) {
-    emit('delete', category)
+    emit('delete', item)
   }
 }
 </script>
 
 <style scoped>
-.agent-category-list {
+.named-entity-list {
   display: flex;
   flex-direction: column;
   height: 100%;

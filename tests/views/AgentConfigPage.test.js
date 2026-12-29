@@ -15,9 +15,12 @@ vi.mock('element-plus', async (importOriginal) => {
 const storage = await import('@/storage/index.js')
 const { ElMessage, ElMessageBox } = await import('element-plus')
 const { default: AgentConfigPage } = await import('@/views/AgentConfig/AgentConfigPage.vue')
-const { default: AgentCategoryList } = await import('@/views/AgentConfig/AgentCategoryList.vue')
-const { default: AgentList } = await import('@/views/AgentConfig/AgentList.vue')
+const { default: NamedEntityList } = await import('@/views/AgentConfig/NamedEntityList.vue')
 const { default: MCPConfigPanel } = await import('@/views/AgentConfig/MCPConfigPanel.vue')
+
+// AgentCategoryList/AgentList 已合并为 NamedEntityList;模板顺序:[0]=分类列,[1]=智能体列
+const categoryList = (w) => w.findAllComponents(NamedEntityList)[0]
+const agentList = (w) => w.findAllComponents(NamedEntityList)[1]
 
 beforeEach(async () => {
   await storage.__seed()
@@ -68,7 +71,7 @@ describe('AgentConfigPage 加载与展示', () => {
 describe('AgentConfigPage 分类增删改', () => {
   test('新增分类后落库并提示', async () => {
     const wrapper = await mountPage()
-    await wrapper.findComponent(AgentCategoryList).vm.$emit('add')
+    await categoryList(wrapper).vm.$emit('add')
     await flushAsync()
 
     expect(ElMessage.success).toHaveBeenCalledWith('分类已创建')
@@ -79,8 +82,7 @@ describe('AgentConfigPage 分类增删改', () => {
 
   test('重命名分类经 prompt 后落库', async () => {
     const wrapper = await mountPage()
-    await wrapper
-      .findComponent(AgentCategoryList)
+    await categoryList(wrapper)
       .findComponent({ name: 'ElDropdown' })
       .vm.$emit('command', 'rename')
     await flushAsync()
@@ -94,8 +96,7 @@ describe('AgentConfigPage 分类增删改', () => {
   test('重命名为相同名称时不触发更新', async () => {
     ElMessageBox.prompt.mockResolvedValueOnce({ value: '开发工具', action: 'confirm' })
     const wrapper = await mountPage()
-    await wrapper
-      .findComponent(AgentCategoryList)
+    await categoryList(wrapper)
       .findComponent({ name: 'ElDropdown' })
       .vm.$emit('command', 'rename')
     await flushAsync()
@@ -106,8 +107,7 @@ describe('AgentConfigPage 分类增删改', () => {
 
   test('确认删除分类后级联删除其下智能体', async () => {
     const wrapper = await mountPage()
-    await wrapper
-      .findComponent(AgentCategoryList)
+    await categoryList(wrapper)
       .findComponent({ name: 'ElDropdown' })
       .vm.$emit('command', 'delete')
     await flushAsync()
@@ -125,8 +125,7 @@ describe('AgentConfigPage 分类增删改', () => {
   test('取消删除分类时数据不变', async () => {
     ElMessageBox.confirm.mockRejectedValueOnce(new Error('cancel'))
     const wrapper = await mountPage()
-    await wrapper
-      .findComponent(AgentCategoryList)
+    await categoryList(wrapper)
       .findComponent({ name: 'ElDropdown' })
       .vm.$emit('command', 'delete')
     await flushAsync()
@@ -140,7 +139,7 @@ describe('AgentConfigPage 分类增删改', () => {
 describe('AgentConfigPage 智能体增删改', () => {
   test('新增智能体到当前选中的分类', async () => {
     const wrapper = await mountPage()
-    await wrapper.findComponent(AgentList).vm.$emit('add')
+    await agentList(wrapper).vm.$emit('add')
     await flushAsync()
 
     expect(ElMessage.success).toHaveBeenCalledWith('智能体已创建')
@@ -153,8 +152,7 @@ describe('AgentConfigPage 智能体增删改', () => {
 
   test('重命名智能体经 prompt 后落库', async () => {
     const wrapper = await mountPage()
-    await wrapper
-      .findComponent(AgentList)
+    await agentList(wrapper)
       .findComponent({ name: 'ElDropdown' })
       .vm.$emit('command', 'rename')
     await flushAsync()
@@ -166,8 +164,7 @@ describe('AgentConfigPage 智能体增删改', () => {
 
   test('删除分类下唯一智能体后显示空态提示', async () => {
     const wrapper = await mountPage()
-    await wrapper
-      .findComponent(AgentList)
+    await agentList(wrapper)
       .findComponent({ name: 'ElDropdown' })
       .vm.$emit('command', 'delete')
     await flushAsync()

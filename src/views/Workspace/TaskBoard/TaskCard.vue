@@ -164,11 +164,11 @@ const priority = computed(() => {
 const customAttributes = computed(() => {
   if (!props.taskType?.attributes || !props.task.attributes) return []
 
-  // 值存在判断用 null/undefined 语义:0/false/'' 都是合法属性值
+  // 值存在判断只有 null/undefined:'' 是用户明确填写的合法值(显示为空值标签)
   return props.taskType.attributes
       .filter(attr => {
         const value = props.task.attributes[attr.key]
-        return value !== null && value !== undefined && value !== ''
+        return value !== null && value !== undefined
       })
       .map(attr => ({
         ...attr,

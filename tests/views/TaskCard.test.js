@@ -113,6 +113,26 @@ describe('TaskCard 自定义属性标签', () => {
     expect(wrapper.find('.more-attrs').text()).toBe('+1 更多')
   })
 
+  test('空串与 0/false 都是合法值,照常显示', () => {
+    const wrapper = mountCard(makeTask({
+      attributes: { priority: '', deadline: '2024-01-15', env: 'prod' }
+    }))
+    // '' 是用户明确填写的值,只隐藏 null/undefined
+    const tags = wrapper.findAll('.attr-tag')
+    expect(tags).toHaveLength(2)
+    expect(tags[0].text()).toContain('优先级')
+    expect(tags[0].text()).toContain(':')
+  })
+
+  test('null/undefined 的属性不显示', () => {
+    const wrapper = mountCard(makeTask({
+      attributes: { priority: null, deadline: '2024-01-15', env: 'prod' }
+    }))
+    const tags = wrapper.findAll('.attr-tag')
+    expect(tags).toHaveLength(2) // priority 被排除,deadline/env 保留
+    expect(tags[0].text()).toContain('截止')
+  })
+
   test('date 类型值格式化为本地日期', () => {
     const wrapper = mountCard(makeTask({ attributes: { deadline: '2024-01-15' } }))
     expect(wrapper.find('.attr-tag').text()).toContain(new Date('2024-01-15').toLocaleDateString())

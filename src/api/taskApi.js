@@ -45,6 +45,14 @@ export const taskApi = {
         const parentIndex = next.findIndex(t => String(t.id) === String(data.parentId))
         if (parentIndex > -1) {
           const parent = next[parentIndex]
+          // 引擎级 allowedChildTypes 强制:UI 禁用只是提示,这里才是闸门
+          if (data.typeId) {
+            const parentType = await taskTypes.get(parent.typeId)
+            const allowed = parentType?.allowedChildTypes
+            if (parentType && allowed?.length && !allowed.includes(String(data.typeId))) {
+              throw new Error('ILLEGAL_CHILD_TYPE')
+            }
+          }
           task.level = parent.level + 1
           task.path = `${parent.path}.${id}`
           next[parentIndex] = { ...parent, hasChildren: true }

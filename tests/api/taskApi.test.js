@@ -71,6 +71,25 @@ describe('taskApi.changeStatus 状态流转', () => {
     expect(task.status).toBeUndefined()
   })
 
+  test('allowedChildTypes 引擎级强制:范围外的子类型被拒', async () => {
+    // 类型 1(需求任务)allowedChildTypes=['1','2','3'],类型 '9' 不在范围 → ILLEGAL_CHILD_TYPE
+    await expect(taskApi.create({
+      title: '幽灵子任务', workspaceId: 1, parentId: '1', typeId: '9'
+    })).rejects.toThrow('ILLEGAL_CHILD_TYPE')
+
+    // 范围内的类型('3')放行
+    const ok = await taskApi.create({ title: '合法子任务', workspaceId: 1, parentId: '1', typeId: '3' })
+    expect(ok.level).toBe(1)
+  })
+
+  test('parentId 指向的任务类型不存在时,不校验直接放行', async () => {
+    // 先造一个父任务,其 typeId 指向不存在的类型(旧数据场景)
+    const orphanParent = await taskApi.create({ title: '孤儿父', workspaceId: 1, parentId: null, typeId: 'type-gone' })
+    // 父类型不存在 → 不校验,放行
+    const child = await taskApi.create({ title: '兼容子任务', workspaceId: 1, parentId: orphanParent.id, typeId: '9' })
+    expect(child.level).toBe(1)
+  })
+
   test('终态判定看 type=final,不看名字(类型 2 的 approved)', async () => {
     // 类型 2 的规则链: draft→designing→review→approved
     await taskApi.update('3', { status: 'review', progress: 40 })

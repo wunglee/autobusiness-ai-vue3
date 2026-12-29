@@ -2,7 +2,7 @@
   <el-dialog
       :model-value="show"
       title="连接测试结果"
-      width="600px"
+      :width="width"
       @update:model-value="emit('update:show', $event)"
   >
     <div class="test-result">
@@ -24,6 +24,11 @@
         <h4>错误详情：</h4>
         <pre>{{ testResult.error }}</pre>
       </div>
+      <!-- 数据源页用 details 字段(连接详情),与 LLM 页的 response/error 互不干扰 -->
+      <div v-if="testResult.details" class="result-details">
+        <h4>连接详情：</h4>
+        <pre>{{ testResult.details }}</pre>
+      </div>
     </div>
     <template #footer>
       <el-button @click="emit('update:show', false)">关闭</el-button>
@@ -39,10 +44,14 @@ defineProps({
     type: Boolean,
     default: false
   },
-  // 结构与 useConnectionActions 的 testResult reactive 对齐
+  // 结构与各页 testResult reactive 对齐:LLM 页用 response/error,数据源页用 details
   testResult: {
     type: Object,
     required: true
+  },
+  width: {
+    type: String,
+    default: '600px'
   }
 })
 
@@ -78,7 +87,8 @@ const emit = defineEmits(['update:show'])
 }
 
 .result-response h4,
-.result-error h4 {
+.result-error h4,
+.result-details h4 {
   margin: 0 0 8px 0;
   color: #303133;
   font-size: 14px;
@@ -101,5 +111,14 @@ const emit = defineEmits(['update:show'])
   color: #dc2626;
   white-space: pre-wrap;
   border-left: 3px solid #ef4444;
+}
+
+.result-details pre {
+  background: #f5f7fa;
+  padding: 12px;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #606266;
+  white-space: pre-wrap;
 }
 </style>

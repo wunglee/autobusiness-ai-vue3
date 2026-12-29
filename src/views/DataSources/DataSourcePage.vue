@@ -187,32 +187,12 @@
       </div>
     </div>
 
-    <!-- 连接测试结果对话框 -->
-    <el-dialog
-        v-model="showTestResult"
-        title="连接测试结果"
+    <!-- 连接测试结果对话框(与 LLM 页共用组件;数据源用 details 字段) -->
+    <ConnectionTestResult
+        v-model:show="showTestResult"
+        :test-result="testResult"
         width="500px"
-    >
-      <div class="test-result">
-        <div :class="['result-status', testResult.success ? 'success' : 'error']">
-          <el-icon size="24">
-            <CircleCheck v-if="testResult.success" />
-            <CircleClose v-else />
-          </el-icon>
-          <span>{{ testResult.success ? '连接成功' : '连接失败' }}</span>
-        </div>
-        <div class="result-message">
-          {{ testResult.message }}
-        </div>
-        <div v-if="testResult.details" class="result-details">
-          <h4>连接详情：</h4>
-          <pre>{{ testResult.details }}</pre>
-        </div>
-      </div>
-      <template #footer>
-        <el-button @click="showTestResult = false">关闭</el-button>
-      </template>
-    </el-dialog>
+    />
   </div>
 </template>
 
@@ -226,12 +206,11 @@ import {
   Connection,
   Check,
   Coin,
-  CircleCheck,
-  CircleClose,
   CopyDocument
 } from '@element-plus/icons-vue'
 import { datasourceApi } from '@/api'
 import { isCancelError } from '@/components/isCancelError.js'
+import ConnectionTestResult from '@/components/ConnectionTestResult.vue'
 
 const datasourceList = ref([])
 const selectedDatasource = ref(null)
@@ -576,39 +555,6 @@ const handleCommand = async (command, datasource) => {
 .ds-empty p {
   margin-top: 16px;
   font-size: 16px;
-}
-.test-result {
-  padding: 16px 0;
-}
-.result-status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 16px;
-  font-weight: 500;
-  margin-bottom: 16px;
-}
-.result-status.success {
-  color: #67c23a;
-}
-.result-status.error {
-  color: #f56c6c;
-}
-.result-message {
-  color: #606266;
-  margin-bottom: 16px;
-}
-.result-details h4 {
-  margin: 0 0 8px 0;
-  color: #303133;
-}
-.result-details pre {
-  background: #f5f7fa;
-  padding: 12px;
-  border-radius: 4px;
-  font-size: 12px;
-  color: #606266;
-  white-space: pre-wrap;
 }
 /* 确保下拉菜单中的图标和文字对齐 */
 :deep(.el-dropdown-menu__item) {

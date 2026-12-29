@@ -30,6 +30,9 @@ const DEMO_FILES = [
 /** 每个工作区独立的文件树副本(共享引用会让直接使用 createSeedData() 的测试互相污染) */
 const demoFiles = () => JSON.parse(JSON.stringify(DEMO_FILES))
 
+/** 相对种子生成时刻的偏移 ISO(日期只存 ISO,相对时间由视图层计算,不再预渲染进数据) */
+const hoursAgo = (h) => new Date(Date.now() - h * 3600_000).toISOString()
+
 const WELCOME_MESSAGE = (workspaceId) => ({
   id: `welcome-${workspaceId}`,
   workspaceId,
@@ -53,7 +56,7 @@ export function createSeedData() {
         description: '私有文件和个人开发项目管理',
         icon: '🔒', status: 'active', progress: 65,
         taskCount: 12, agentCount: 3, fileCount: 28,
-        updateTime: '2 小时前',
+        createdAt: hoursAgo(24 * 30), updatedAt: hoursAgo(2),
         color: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
         files: demoFiles()
       },
@@ -62,7 +65,7 @@ export function createSeedData() {
         description: '醒客自主智能体前端开发项目',
         icon: '🤖', status: 'active', progress: 42,
         taskCount: 8, agentCount: 5, fileCount: 15,
-        updateTime: '30 分钟前',
+        createdAt: hoursAgo(24 * 20), updatedAt: hoursAgo(0.5),
         color: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
         files: demoFiles()
       },
@@ -71,7 +74,7 @@ export function createSeedData() {
         description: '团队共享的数据分析和可视化平台',
         icon: '📊', status: 'active', progress: 30,
         taskCount: 5, agentCount: 2, fileCount: 10,
-        updateTime: '1 天前',
+        createdAt: hoursAgo(24 * 15), updatedAt: hoursAgo(24),
         color: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
         files: demoFiles()
       },
@@ -80,7 +83,7 @@ export function createSeedData() {
         description: '团队 API 文档的统一管理和维护',
         icon: '📖', status: 'pending', progress: 10,
         taskCount: 3, agentCount: 1, fileCount: 6,
-        updateTime: '3 天前',
+        createdAt: hoursAgo(24 * 10), updatedAt: hoursAgo(72),
         color: 'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)',
         files: demoFiles()
       },
@@ -89,7 +92,7 @@ export function createSeedData() {
         description: '已完成的旧版管理后台，仅供参考',
         icon: '📦', status: 'archived', progress: 100,
         taskCount: 20, agentCount: 4, fileCount: 56,
-        updateTime: '2 周前',
+        createdAt: hoursAgo(24 * 90), updatedAt: hoursAgo(24 * 14),
         color: 'linear-gradient(135deg, #a8a8a8 0%, #c0c0c0 100%)',
         files: demoFiles()
       }
@@ -356,19 +359,19 @@ export function createSeedData() {
     ],
 
     [COLLECTIONS.FILES]: [
-      { id: 1, name: 'project-doc.pdf', path: '/uploads/docs/project-doc.pdf', size: '2.5MB', type: 'PDF', createTime: '2024-01-15 10:30' },
-      { id: 2, name: 'data-sample.xlsx', path: '/uploads/data/data-sample.xlsx', size: '1.2MB', type: 'Excel', createTime: '2024-01-14 15:45' },
-      { id: 3, name: 'image-gallery.zip', path: '/uploads/images/image-gallery.zip', size: '15.8MB', type: 'ZIP', createTime: '2024-01-13 09:20' },
-      { id: 4, name: 'user-manual.docx', path: '/uploads/docs/user-manual.docx', size: '800KB', type: 'Word', createTime: '2024-01-12 14:30' },
-      { id: 5, name: 'presentation.pptx', path: '/uploads/docs/presentation.pptx', size: '5.2MB', type: 'PPT', createTime: '2024-01-11 16:20' }
+      { id: 1, name: 'project-doc.pdf', path: '/uploads/docs/project-doc.pdf', size: '2.5MB', type: 'PDF', createdAt: hoursAgo(24 * 10) },
+      { id: 2, name: 'data-sample.xlsx', path: '/uploads/data/data-sample.xlsx', size: '1.2MB', type: 'Excel', createdAt: hoursAgo(24 * 9) },
+      { id: 3, name: 'image-gallery.zip', path: '/uploads/images/image-gallery.zip', size: '15.8MB', type: 'ZIP', createdAt: hoursAgo(24 * 8) },
+      { id: 4, name: 'user-manual.docx', path: '/uploads/docs/user-manual.docx', size: '800KB', type: 'Word', createdAt: hoursAgo(24 * 7) },
+      { id: 5, name: 'presentation.pptx', path: '/uploads/docs/presentation.pptx', size: '5.2MB', type: 'PPT', createdAt: hoursAgo(24 * 6) }
     ],
 
     [COLLECTIONS.URLS]: [
-      { id: 1, name: 'OpenAI API文档', url: 'https://platform.openai.com/docs', description: 'OpenAI官方API文档', createTime: '2024-01-15 10:30' },
-      { id: 2, name: 'Vue.js官方文档', url: 'https://vuejs.org/guide/', description: 'Vue.js框架官方使用指南', createTime: '2024-01-14 15:45' },
-      { id: 3, name: 'Element Plus组件库', url: 'https://element-plus.org/', description: 'Element Plus UI组件库文档', createTime: '2024-01-13 09:20' },
-      { id: 4, name: 'GitHub仓库', url: 'https://github.com/example/project', description: '项目源代码仓库', createTime: '2024-01-12 14:30' },
-      { id: 5, name: '技术博客', url: 'https://blog.example.com', description: '团队技术博客分享', createTime: '2024-01-11 09:30' }
+      { id: 1, name: 'OpenAI API文档', url: 'https://platform.openai.com/docs', description: 'OpenAI官方API文档', createdAt: hoursAgo(24 * 10) },
+      { id: 2, name: 'Vue.js官方文档', url: 'https://vuejs.org/guide/', description: 'Vue.js框架官方使用指南', createdAt: hoursAgo(24 * 9) },
+      { id: 3, name: 'Element Plus组件库', url: 'https://element-plus.org/', description: 'Element Plus UI组件库文档', createdAt: hoursAgo(24 * 8) },
+      { id: 4, name: 'GitHub仓库', url: 'https://github.com/example/project', description: '项目源代码仓库', createdAt: hoursAgo(24 * 7) },
+      { id: 5, name: '技术博客', url: 'https://blog.example.com', description: '团队技术博客分享', createdAt: hoursAgo(24 * 6) }
     ],
 
     [COLLECTIONS.CHAT_MESSAGES]: [

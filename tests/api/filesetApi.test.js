@@ -26,7 +26,7 @@ describe('filesetApi.upload 模拟上传', () => {
     const file = await filesetApi.upload(fileName, '1MB')
     expect(file.type).toBe(expectedType)
     expect(file.path).toBe(`/uploads/files/${fileName}`)
-    expect(file.createTime).toBeTruthy()
+    expect(file.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/) // ISO 契约
   })
 
   test('上传后出现在文件列表', async () => {
@@ -51,7 +51,7 @@ describe('filesetApi 网址', () => {
   test('createUrl 自动带创建时间', async () => {
     const url = await filesetApi.createUrl({ name: '新网址', url: 'https://a.com', description: '' })
     expect(url.id).toBe(6) // 种子 5 个网址
-    expect(url.createTime).toBeTruthy()
+    expect(url.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/) // ISO 契约
   })
 
   test('updateUrl / removeUrl / removeUrls', async () => {

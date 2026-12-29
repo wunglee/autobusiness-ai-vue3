@@ -18,7 +18,8 @@ describe('workspaceApi 工作区', () => {
     expect(ws.progress).toBe(0)
     expect(ws.type).toBe('private')
     expect(ws.files.length).toBeGreaterThan(0) // 默认文件树
-    expect(ws.updateTime).toBe('刚刚')
+    // 存储契约:日期只存 ISO,相对时间由视图层计算
+    expect(ws.updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/)
   })
 
   test('duplicate 复制并重置状态;源不存在返回 null', async () => {

@@ -125,7 +125,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { Collection, Grid } from '@element-plus/icons-vue'
-import { formatDate } from '@/utils/format.js'
+import { formatDate, getRelativeTime } from '@/utils/format.js'
 import { getBudgetColor, BUDGET_WARN_THRESHOLD } from '@/utils/budget.js'
 
 // Props
@@ -265,30 +265,6 @@ const getAvatarUrl = (assignee) => {
 const getAssigneeInitial = (assignee) => {
   if (!assignee) return '?'
   return assignee.charAt(0).toUpperCase()
-}
-
-const getRelativeTime = (date) => {
-  if (!date) return '-'
-
-  const now = new Date()
-  const target = new Date(date)
-  const diff = now - target
-
-  const minute = 60 * 1000
-  const hour = 60 * minute
-  const day = 24 * hour
-
-  if (diff < minute) {
-    return '刚刚'
-  } else if (diff < hour) {
-    return `${Math.floor(diff / minute)}分钟前`
-  } else if (diff < day) {
-    return `${Math.floor(diff / hour)}小时前`
-  } else if (diff < 7 * day) {
-    return `${Math.floor(diff / day)}天前`
-  } else {
-    return target.toLocaleDateString()
-  }
 }
 </script>
 

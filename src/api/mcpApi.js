@@ -9,7 +9,7 @@ export const mcpApi = {
   listServers: servers.list,
 
   async createServer(data) {
-    return servers.create({ name: '', url: '', description: '', ...data })
+    return servers.create({ name: '', url: '', description: '', createdAt: new Date().toISOString(), ...data })
   },
 
   updateServer: servers.update,
@@ -19,7 +19,7 @@ export const mcpApi = {
   listServices: services.list,
 
   async createService(data) {
-    return services.create({ enabled: false, args: '', features: [], ...data })
+    return services.create({ enabled: false, args: '', features: [], createdAt: new Date().toISOString(), ...data })
   },
 
   updateService: services.update,

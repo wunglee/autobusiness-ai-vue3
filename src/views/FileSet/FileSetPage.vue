@@ -47,7 +47,9 @@
               <el-table-column prop="path" label="路径" show-overflow-tooltip />
               <el-table-column prop="size" label="大小" width="100" />
               <el-table-column prop="type" label="类型" width="100" />
-              <el-table-column prop="createTime" label="创建时间" width="150" />
+              <el-table-column label="创建时间" width="150">
+                <template #default="{ row }">{{ formatDate(row.createdAt) }}</template>
+              </el-table-column>
               <el-table-column label="操作" width="150">
                 <template #default="{ row }">
                   <el-button
@@ -118,7 +120,9 @@
               <el-table-column prop="name" label="名称" show-overflow-tooltip />
               <el-table-column prop="url" label="网址" show-overflow-tooltip />
               <el-table-column prop="description" label="描述" show-overflow-tooltip />
-              <el-table-column prop="createTime" label="创建时间" width="150" />
+              <el-table-column label="创建时间" width="150">
+                <template #default="{ row }">{{ formatDate(row.createdAt) }}</template>
+              </el-table-column>
               <el-table-column label="操作" width="200">
                 <template #default="{ row }">
                   <el-button
@@ -196,6 +200,7 @@ import {
 import { useListFilter } from '@/components/useListFilter'
 import { isCancelError } from '@/components/isCancelError.js'
 import { filesetApi } from '@/api'
+import { formatDate } from '@/utils/format.js'
 
 // 响应式数据
 const activeTab = ref('files')

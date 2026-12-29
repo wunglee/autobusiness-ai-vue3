@@ -147,7 +147,7 @@
               <el-descriptions-item label="类型">{{ detailAgent.type || '通用助手' }}</el-descriptions-item>
               <el-descriptions-item label="版本" span="2">{{ detailAgent.version || '1.0.0' }}</el-descriptions-item>
               <el-descriptions-item label="描述" span="2">{{ detailAgent.description }}</el-descriptions-item>
-              <el-descriptions-item label="创建时间" span="2">{{ detailAgent.createTime || '2024-01-01' }}</el-descriptions-item>
+              <el-descriptions-item label="创建时间" span="2">{{ formatDate(detailAgent.createdAt) }}</el-descriptions-item>
             </el-descriptions>
           </el-tab-pane>
 
@@ -206,6 +206,7 @@ import {
   Search
 } from '@element-plus/icons-vue'
 import { useListFilter } from '@/components/useListFilter'
+import { formatDate } from '@/utils/format.js'
 
 const props = defineProps({
   // 已选智能体列表（双向绑定）

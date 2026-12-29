@@ -17,7 +17,8 @@ export const agentApi = {
       message: '',
       avatar: null,
       tools: [],
-      mcpServiceIds: []
+      mcpServiceIds: [],
+      createdAt: new Date().toISOString()
     })
   },
 

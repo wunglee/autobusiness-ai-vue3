@@ -4,10 +4,6 @@ import { COLLECTIONS } from '@/storage/driver.js'
 const files = createCrud(COLLECTIONS.FILES)
 const urls = createCrud(COLLECTIONS.URLS)
 
-function nowText() {
-  return new Date().toLocaleString('zh-CN', { hour12: false }).replaceAll('/', '-')
-}
-
 const EXT_TYPE_MAP = {
   pdf: 'PDF', xlsx: 'Excel', xls: 'Excel', docx: 'Word', doc: 'Word',
   pptx: 'PPT', ppt: 'PPT', zip: 'ZIP', txt: '文本', md: 'Markdown'
@@ -26,7 +22,7 @@ export const filesetApi = {
       path: `/uploads/files/${fileName}`,
       size,
       type: EXT_TYPE_MAP[ext] || '其他',
-      createTime: nowText()
+      createdAt: new Date().toISOString()
     })
   },
 
@@ -35,7 +31,7 @@ export const filesetApi = {
    * 逐条 upload 是 N+1(N 次全量读+全量写,叠加模拟延迟可感到秒级卡顿)。
    */
   async uploadAll(entries) {
-    const createTime = nowText()
+    const createdAt = new Date().toISOString()
     const created = []
     await transact(COLLECTIONS.FILES, (all) => {
       const baseId = genNumericId(all) // 数字 id;批量场景从基准值顺序递增
@@ -48,7 +44,7 @@ export const filesetApi = {
           path: `/uploads/files/${name}`,
           size,
           type: EXT_TYPE_MAP[ext] || '其他',
-          createTime
+          createdAt
         }
         next.push(item)
         created.push(item)
@@ -62,7 +58,7 @@ export const filesetApi = {
   listUrls: urls.list,
 
   async createUrl(data) {
-    return urls.create({ ...data, createTime: nowText() })
+    return urls.create({ ...data, createdAt: new Date().toISOString() })
   },
 
   updateUrl: urls.update,

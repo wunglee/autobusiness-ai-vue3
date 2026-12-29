@@ -90,7 +90,11 @@ const DEFAULT_FILES = [
 export const workspaceApi = {
   list: workspaces.list,
   get: workspaces.get,
-  update: workspaces.update,
+
+  /** 更新:统一打 updatedAt(存储层只存 ISO,相对时间由视图层计算) */
+  async update(id, patch) {
+    return workspaces.update(id, { ...patch, updatedAt: new Date().toISOString() })
+  },
 
   /** 删除工作区:级联删除其任务与聊天记录(id 会被 genId 复用,残留数据会"复活"在新工作区) */
   async remove(id) {
@@ -118,7 +122,8 @@ export const workspaceApi = {
       taskCount: 0,
       agentCount: 0,
       fileCount: 0,
-      updateTime: '刚刚',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
       color: DEFAULT_COLOR,
       files: JSON.parse(JSON.stringify(DEFAULT_FILES)) // 每个新工作区独立副本,避免共享模块级引用
     })
@@ -136,7 +141,8 @@ export const workspaceApi = {
       progress: 0,
       taskCount: 0,
       agentCount: 0,
-      updateTime: '刚刚',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
       files: JSON.parse(JSON.stringify(source.files || [])) // 深拷贝,副本与源不共享文件树引用
     })
   },

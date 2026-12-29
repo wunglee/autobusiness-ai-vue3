@@ -142,7 +142,7 @@
             </el-tag>
           </el-descriptions-item>
           <el-descriptions-item label="支持功能">{{ currentMcp.features || '数据处理、接口调用' }}</el-descriptions-item>
-          <el-descriptions-item label="创建时间">{{ currentMcp.createTime || '2024-01-01' }}</el-descriptions-item>
+          <el-descriptions-item label="创建时间">{{ formatDate(currentMcp.createdAt) }}</el-descriptions-item>
         </el-descriptions>
       </div>
       <template #footer>
@@ -163,6 +163,7 @@ import {
   ArrowLeft
 } from '@element-plus/icons-vue'
 import { agentApi, mcpApi } from '@/api'
+import { formatDate } from '@/utils/format.js'
 
 const props = defineProps({
   agent: {

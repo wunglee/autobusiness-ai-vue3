@@ -16,7 +16,7 @@ beforeEach(() => {
 })
 
 const AGENTS = () => [
-  { id: 'a1', name: '编程助手', category: '研发', description: '写代码', tools: ['代码生成', '错误检查'], systemPrompt: '你是程序员', type: '', version: '', createTime: '' },
+  { id: 'a1', name: '编程助手', category: '研发', description: '写代码', tools: ['代码生成', '错误检查'], systemPrompt: '你是程序员', type: '', version: '', createdAt: '' },
   { id: 'a2', name: '数据分析师', category: '数据', description: '做分析', tools: [] },
   { id: 'a3', name: '文档编写员', category: '研发', description: '写文档' },
   { id: 'a4', name: '项目经理', category: '管理', description: '管项目' }

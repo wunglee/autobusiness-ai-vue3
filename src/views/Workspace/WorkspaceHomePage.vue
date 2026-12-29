@@ -152,7 +152,8 @@
                 >
                   {{ ws.status === 'active' ? '进行中' : ws.status === 'archived' ? '已归档' : '待启动' }}
                 </el-tag>
-                <span class="card-time">{{ ws.updateTime || '刚刚' }}</span>
+                <!-- 相对时间在视图层计算(存储只存 ISO);旧数据缺 updatedAt 时回退遗留字段 -->
+                <span class="card-time">{{ ws.updatedAt ? getRelativeTime(ws.updatedAt) : (ws.updateTime || '-') }}</span>
               </div>
             </div>
           </div>
@@ -207,6 +208,7 @@ import { useNamedEntityActions } from '@/components/useNamedEntityActions'
 import WorkspaceConfigDialog from '@/views/Workspace/WorkspaceConfigDialog.vue'
 import { workspaceApi } from '@/api'
 import { isCancelError } from '@/components/isCancelError.js'
+import { getRelativeTime } from '@/utils/format.js'
 
 const router = useRouter()
 const { handleCreate, handleRename, handleDelete } = useNamedEntityActions()

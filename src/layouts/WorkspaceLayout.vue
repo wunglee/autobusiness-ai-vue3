@@ -76,6 +76,7 @@
   font-size: 20px;
   font-weight: 600;
   color: white;
+  white-space: nowrap;
 }
 
 .nav-menu {
@@ -92,6 +93,8 @@
   border-radius: 6px;
   transition: all 0.3s ease;
   font-weight: 500;
+  white-space: nowrap; /* 窄屏也绝不把「工作空间」折成竖排单字 */
+  flex-shrink: 0;
 }
 
 .nav-item:hover {
@@ -115,21 +118,44 @@
 }
 
 @media (max-width: 768px) {
+  /* 窄屏改两行:第一行 Logo+登录注册,第二行可横向滑动的菜单;不再挤在 64px 单行里竖排 */
   .header-content {
-    padding: 0 16px;
+    flex-wrap: wrap;
+    height: auto;
+    padding: 10px 16px 0;
+    row-gap: 4px;
+  }
+
+  .logo,
+  .user-menu {
+    flex-shrink: 0;
   }
 
   .nav-menu {
-    gap: 12px;
+    order: 3;
+    flex-basis: 100%;
+    justify-content: flex-start;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+    scrollbar-width: none;
+  }
+
+  .nav-menu::-webkit-scrollbar {
+    display: none;
   }
 
   .nav-item {
-    padding: 6px 12px;
+    padding: 6px 10px;
     font-size: 14px;
   }
 
   .logo h1 {
-    font-size: 18px;
+    font-size: 16px;
+  }
+
+  .user-menu {
+    gap: 8px;
   }
 }
 </style>

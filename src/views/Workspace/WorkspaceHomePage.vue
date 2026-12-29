@@ -1,52 +1,13 @@
 <template>
   <div class="workspace-home">
-    <!-- 左侧分类列表 -->
-    <aside class="category-sidebar">
-      <div class="sidebar-header">
-        <h3>空间分类</h3>
-      </div>
-      <div class="category-list">
-        <div
-            v-for="cat in categories"
-            :key="cat.id"
-            class="category-item"
-            :class="{ active: String(activeCategoryId) === String(cat.id) }"
-            @click="activeCategoryId = cat.id"
-        >
-          <div class="category-info">
-            <el-icon :size="16"><Folder /></el-icon>
-            <span class="category-name">{{ cat.name }}</span>
-            <span class="category-count">{{ getWorkspaceCount(cat.id) }}</span>
-          </div>
-          <el-dropdown
-              trigger="click"
-              @command="(cmd) => handleCategoryCommand(cmd, cat)"
-              size="small"
-          >
-            <el-icon class="more-icon" :size="16" @click.stop>
-              <MoreFilled />
-            </el-icon>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item command="rename">
-                  <el-icon><Edit /></el-icon>
-                  <span>重命名</span>
-                </el-dropdown-item>
-                <el-dropdown-item command="delete" divided>
-                  <el-icon><Delete /></el-icon>
-                  <span style="color: #F56C6C">删除分类</span>
-                </el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
-        </div>
-      </div>
-      <div class="sidebar-footer">
-        <el-button :icon="Plus" @click="handleAddCategory" size="small" style="width: 100%">
-          新增分类
-        </el-button>
-      </div>
-    </aside>
+    <!-- 左侧分类列表(展示在子组件,选中态双向绑定) -->
+    <CategoryNav
+        v-model:active-category-id="activeCategoryId"
+        :categories="categories"
+        :workspaces="workspaces"
+        @command="handleCategoryCommand"
+        @add="handleAddCategory"
+    />
 
     <!-- 右侧工作空间卡片网格 -->
     <main class="workspace-grid-area">
@@ -69,94 +30,13 @@
 
       <el-scrollbar class="grid-scrollbar">
         <div class="workspace-cards" v-if="filteredWorkspaces.length > 0">
-          <div
+          <WorkspaceCard
               v-for="ws in filteredWorkspaces"
               :key="ws.id"
-              class="workspace-card"
-              @click="enterWorkspace(ws)"
-          >
-            <!-- 卡片顶部色条 -->
-            <div class="card-accent" :style="{ background: ws.color || 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' }"></div>
-
-            <div class="card-body">
-              <!-- 标题行 -->
-              <div class="card-title-row">
-                <span class="card-icon">{{ ws.icon || '📁' }}</span>
-                <h3 class="card-title">{{ ws.name }}</h3>
-                <el-dropdown
-                    trigger="click"
-                    @command="(cmd) => handleWorkspaceCommand(cmd, ws)"
-                    size="small"
-                >
-                  <el-icon class="card-more" :size="16" @click.stop>
-                    <MoreFilled />
-                  </el-icon>
-                  <template #dropdown>
-                    <el-dropdown-menu>
-                      <el-dropdown-item command="edit">
-                        <el-icon><Edit /></el-icon>
-                        <span>编辑</span>
-                      </el-dropdown-item>
-                      <el-dropdown-item command="duplicate">
-                        <el-icon><CopyDocument /></el-icon>
-                        <span>复制</span>
-                      </el-dropdown-item>
-                      <el-dropdown-item command="delete" divided>
-                        <el-icon><Delete /></el-icon>
-                        <span style="color: #F56C6C">删除</span>
-                      </el-dropdown-item>
-                    </el-dropdown-menu>
-                  </template>
-                </el-dropdown>
-              </div>
-
-              <!-- 描述 -->
-              <p class="card-desc">{{ ws.description || '暂无描述' }}</p>
-
-              <!-- 统计信息 -->
-              <div class="card-stats">
-                <div class="stat-item">
-                  <el-icon :size="14"><Document /></el-icon>
-                  <span>{{ ws.taskCount ?? 0 }} 任务</span>
-                </div>
-                <div class="stat-item">
-                  <el-icon :size="14"><User /></el-icon>
-                  <span>{{ ws.agentCount ?? 0 }} 智能体</span>
-                </div>
-                <div class="stat-item">
-                  <el-icon :size="14"><Folder /></el-icon>
-                  <span>{{ ws.fileCount ?? 0 }} 文件</span>
-                </div>
-              </div>
-
-              <!-- 进度条 -->
-              <div class="card-progress">
-                <div class="progress-header">
-                  <span class="progress-label">整体进度</span>
-                  <span class="progress-value">{{ ws.progress ?? 0 }}%</span>
-                </div>
-                <el-progress
-                    :percentage="ws.progress ?? 0"
-                    :stroke-width="6"
-                    :show-text="false"
-                    :color="getProgressColor(ws.progress ?? 0)"
-                />
-              </div>
-
-              <!-- 底部信息 -->
-              <div class="card-footer">
-                <el-tag
-                    :type="ws.status === 'active' ? 'success' : ws.status === 'archived' ? 'info' : ''"
-                    size="small"
-                    effect="light"
-                >
-                  {{ ws.status === 'active' ? '进行中' : ws.status === 'archived' ? '已归档' : '待启动' }}
-                </el-tag>
-                <!-- 相对时间在视图层计算(存储只存 ISO);旧数据缺 updatedAt 时回退遗留字段 -->
-                <span class="card-time">{{ ws.updatedAt ? getRelativeTime(ws.updatedAt) : (ws.updateTime || '-') }}</span>
-              </div>
-            </div>
-          </div>
+              :workspace="ws"
+              @enter="enterWorkspace"
+              @command="handleWorkspaceCommand"
+          />
 
           <!-- 新建卡片 -->
           <div class="workspace-card create-card" @click="handleCreateWorkspace">
@@ -192,23 +72,13 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import {
-  Folder,
-  FolderOpened,
-  Plus,
-  Edit,
-  Delete,
-  MoreFilled,
-  Search,
-  Document,
-  User,
-  CopyDocument
-} from '@element-plus/icons-vue'
+import { FolderOpened, Plus, Search } from '@element-plus/icons-vue'
 import { useNamedEntityActions } from '@/components/useNamedEntityActions'
 import WorkspaceConfigDialog from '@/views/Workspace/WorkspaceConfigDialog.vue'
+import CategoryNav from './CategoryNav.vue'
+import WorkspaceCard from './WorkspaceCard.vue'
 import { workspaceApi } from '@/api'
 import { isCancelError } from '@/components/isCancelError.js'
-import { getRelativeTime } from '@/utils/format.js'
 
 const router = useRouter()
 const { handleCreate, handleRename, handleDelete } = useNamedEntityActions()
@@ -225,13 +95,13 @@ const editingWorkspace = ref(null)
 
 // ========== 计算属性 ==========
 const currentCategory = computed(() =>
-    categories.value.find(c => c.id === activeCategoryId.value)
+    categories.value.find(c => String(c.id) === String(activeCategoryId.value))
 )
 
 const filteredWorkspaces = computed(() => {
   let list = workspaces.value
   if (activeCategoryId.value) {
-    list = list.filter(ws => ws.categoryId === activeCategoryId.value)
+    list = list.filter(ws => String(ws.categoryId) === String(activeCategoryId.value))
   }
   if (searchKeyword.value.trim()) {
     const kw = searchKeyword.value.toLowerCase()
@@ -255,10 +125,6 @@ async function loadData() {
 onMounted(loadData)
 
 // ========== 分类操作 ==========
-function getWorkspaceCount(categoryId) {
-  return workspaces.value.filter(ws => ws.categoryId === categoryId).length
-}
-
 async function handleAddCategory() {
   const name = await handleCreate({
     title: '新建分类',
@@ -284,7 +150,7 @@ async function handleCategoryCommand(cmd, cat) {
       ElMessage.success('分类已重命名')
     }
   } else if (cmd === 'delete') {
-    const count = getWorkspaceCount(cat.id)
+    const count = workspaces.value.filter(ws => String(ws.categoryId) === String(cat.id)).length
     const confirmed = await handleDelete(cat.name, {
       title: '删除分类',
       message: count > 0
@@ -304,13 +170,6 @@ async function handleCategoryCommand(cmd, cat) {
 }
 
 // ========== 工作空间操作 ==========
-function getProgressColor(progress) {
-  if (progress >= 100) return '#67c23a'
-  if (progress >= 60) return '#409eff'
-  if (progress >= 30) return '#e6a23c'
-  return '#909399'
-}
-
 function enterWorkspace(ws) {
   router.push({ name: 'WorkspaceDetail', params: { id: ws.id } })
 }
@@ -390,108 +249,6 @@ async function saveWorkspace(formData) {
   overflow: hidden;
 }
 
-/* ===== 左侧分类列表 ===== */
-.category-sidebar {
-  width: 220px;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  background: #fff;
-  border-right: 1px solid #e4e7ed;
-}
-
-.sidebar-header {
-  padding: 20px 16px 16px;
-  border-bottom: 1px solid #e4e7ed;
-}
-
-.sidebar-header h3 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  color: #303133;
-}
-
-.category-list {
-  flex: 1;
-  overflow-y: auto;
-  padding: 8px;
-}
-
-.category-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
-  margin-bottom: 4px;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: all 0.2s;
-  color: #606266;
-}
-
-.category-item:hover {
-  background: #f5f7fa;
-  color: #303133;
-}
-
-.category-item.active {
-  background: #e6f4ff;
-  color: #409eff;
-  font-weight: 500;
-}
-
-.category-info {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
-  min-width: 0;
-}
-
-.category-name {
-  flex: 1;
-  font-size: 14px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.category-count {
-  font-size: 12px;
-  color: #909399;
-  background: #f0f2f5;
-  padding: 1px 6px;
-  border-radius: 10px;
-  flex-shrink: 0;
-}
-
-.category-item.active .category-count {
-  background: #d4e8ff;
-  color: #409eff;
-}
-
-.category-item .more-icon {
-  opacity: 0;
-  transition: opacity 0.2s;
-  cursor: pointer;
-  color: #909399;
-  flex-shrink: 0;
-}
-
-.category-item:hover .more-icon {
-  opacity: 1;
-}
-
-.more-icon:hover {
-  color: #409eff;
-}
-
-.sidebar-footer {
-  padding: 12px 16px;
-  border-top: 1px solid #e4e7ed;
-}
-
 /* ===== 右侧网格区域 ===== */
 .workspace-grid-area {
   flex: 1;
@@ -533,7 +290,7 @@ async function saveWorkspace(formData) {
   overflow: hidden;
 }
 
-/* ===== 卡片网格 ===== */
+/* ===== 卡片网格容器(卡片本身样式在 WorkspaceCard) ===== */
 .workspace-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -541,150 +298,24 @@ async function saveWorkspace(formData) {
   padding: 0 28px 28px;
 }
 
-.workspace-card {
-  background: #fff;
-  border-radius: 10px;
-  border: 1px solid #e4e7ed;
-  overflow: hidden;
-  cursor: pointer;
-  transition: all 0.25s ease;
-  position: relative;
-}
-
-.workspace-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
-  border-color: #c0c4cc;
-}
-
-.card-accent {
-  height: 4px;
-  width: 100%;
-}
-
-.card-body {
-  padding: 16px 18px 14px;
-}
-
-.card-title-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.card-icon {
-  font-size: 20px;
-  flex-shrink: 0;
-}
-
-.card-title {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  color: #303133;
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.card-more {
-  color: #c0c4cc;
-  cursor: pointer;
-  padding: 2px;
-  border-radius: 4px;
-  transition: all 0.2s;
-  flex-shrink: 0;
-  opacity: 0;
-}
-
-.workspace-card:hover .card-more {
-  opacity: 1;
-}
-
-.card-more:hover {
-  color: #409eff;
-  background: #f0f7ff;
-}
-
-.card-desc {
-  margin: 0 0 12px;
-  font-size: 13px;
-  color: #909399;
-  line-height: 1.5;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  min-height: 39px;
-}
-
-.card-stats {
-  display: flex;
-  gap: 16px;
-  margin-bottom: 12px;
-}
-
-.stat-item {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: #606266;
-}
-
-.stat-item .el-icon {
-  color: #909399;
-}
-
-/* 进度条 */
-.card-progress {
-  margin-bottom: 12px;
-}
-
-.progress-header {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 4px;
-}
-
-.progress-label {
-  font-size: 12px;
-  color: #909399;
-}
-
-.progress-value {
-  font-size: 12px;
-  font-weight: 600;
-  color: #303133;
-}
-
-/* 底部 */
-.card-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding-top: 10px;
-  border-top: 1px solid #f0f2f5;
-}
-
-.card-time {
-  font-size: 12px;
-  color: #c0c4cc;
-}
-
-/* ===== 新建卡片 ===== */
+/* 新建卡片保留在网格里(与真实卡片同网格流) */
 .create-card {
+  border-radius: 10px;
   border: 2px dashed #d9d9d9;
   background: #fafbfc;
   display: flex;
   align-items: center;
   justify-content: center;
   min-height: 230px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  position: relative;
 }
 
 .create-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
   border-color: #409eff;
   background: #f0f7ff;
 }
@@ -725,23 +356,8 @@ async function saveWorkspace(formData) {
   font-size: 14px;
 }
 
-/* ===== 下拉菜单对齐 ===== */
-:deep(.el-dropdown-menu__item) {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-:deep(.el-dropdown-menu__item .el-icon) {
-  font-size: 14px;
-}
-
 /* ===== 响应式 ===== */
 @media (max-width: 1024px) {
-  .category-sidebar {
-    width: 180px;
-  }
-
   .workspace-cards {
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
     gap: 16px;
@@ -752,26 +368,6 @@ async function saveWorkspace(formData) {
 @media (max-width: 768px) {
   .workspace-home {
     flex-direction: column;
-  }
-
-  .category-sidebar {
-    width: 100%;
-    height: 140px;
-    border-right: none;
-    border-bottom: 1px solid #e4e7ed;
-  }
-
-  .category-list {
-    display: flex;
-    gap: 8px;
-    padding: 8px 12px;
-    overflow-x: auto;
-    overflow-y: hidden;
-  }
-
-  .category-item {
-    flex-shrink: 0;
-    margin-bottom: 0;
   }
 
   .grid-header {

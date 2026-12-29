@@ -317,42 +317,13 @@
       </div>
     </div>
 
-    <!-- 连接测试结果对话框 -->
-    <el-dialog
-        v-model="showTestResult"
-        title="连接测试结果"
-        width="600px"
-    >
-      <div class="test-result">
-        <div :class="['result-status', testResult.success ? 'success' : 'error']">
-          <el-icon size="24">
-            <CircleCheck v-if="testResult.success" />
-            <CircleClose v-else />
-          </el-icon>
-          <span>{{ testResult.success ? '连接成功' : '连接失败' }}</span>
-        </div>
-        <div class="result-message">
-          {{ testResult.message }}
-        </div>
-        <div v-if="testResult.response" class="result-response">
-          <h4>模型响应：</h4>
-          <div class="response-content">{{ testResult.response }}</div>
-        </div>
-        <div v-if="testResult.error" class="result-error">
-          <h4>错误详情：</h4>
-          <pre>{{ testResult.error }}</pre>
-        </div>
-      </div>
-      <template #footer>
-        <el-button @click="showTestResult = false">关闭</el-button>
-      </template>
-    </el-dialog>
+    <!-- 连接测试结果对话框(展示在子组件,数据来自 composable) -->
+    <ConnectionTestResult v-model:show="showTestResult" :test-result="testResult" />
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Plus,
   Edit,
@@ -360,20 +331,16 @@ import {
   MoreFilled,
   Connection,
   Monitor,
-  CircleCheck,
-  CircleClose,
   CopyDocument
 } from '@element-plus/icons-vue'
 import { llmApi, LLM_DEFAULTS } from '@/api'
-import { isCancelError } from '@/components/isCancelError.js'
+import ConnectionTestResult from '@/components/ConnectionTestResult.vue'
+import { useConnectionActions } from './useConnectionActions.js'
 
 // 响应式数据
 const llmList = ref([])
 const selectedLlm = ref(null)
 const isCreating = ref(false) // 「新增」状态:无选中项时也渲染空白表单
-const testing = ref(false)
-const saving = ref(false)
-const showTestResult = ref(false)
 
 /** 空表单:默认值单点定义在 llmApi.LLM_DEFAULTS,此处的副本曾静默漂移 */
 const emptyLlmForm = () => ({
@@ -389,11 +356,28 @@ const emptyLlmForm = () => ({
 // status: "untested" | "tested" | "failed"
 const llmForm = reactive(emptyLlmForm())
 
-const testResult = reactive({
-  success: false,
-  message: '',
-  response: '',
-  error: ''
+const loadLlmList = async () => {
+  llmList.value = await llmApi.list()
+}
+
+// 表单操作逻辑(选中/保存/测试/下拉命令)收在 composable,本页只管数据与加载
+const {
+  testing,
+  saving,
+  showTestResult,
+  testResult,
+  selectLlm,
+  onFormChange,
+  saveLlm,
+  testConnection,
+  handleLlmCommand
+} = useConnectionActions({
+  llmList,
+  selectedLlm,
+  isCreating,
+  llmForm,
+  emptyLlmForm,
+  loadLlmList
 })
 
 // 初始化数据
@@ -404,133 +388,10 @@ onMounted(async () => {
   }
 })
 
-const loadLlmList = async () => {
-  llmList.value = await llmApi.list()
-}
-
-const selectLlm = (llm) => {
-  isCreating.value = false
-  selectedLlm.value = llm
-  // 先铺默认值再覆盖实值:假值合法(temperature=0 是确定性输出,不能 || 回填)
-  Object.assign(llmForm, emptyLlmForm())
-  for (const [key, value] of Object.entries(llm)) {
-    if (key in llmForm && value !== null && value !== undefined && value !== '') llmForm[key] = value
-  }
-}
-
-// 表单内容变化时，状态恢复为“待测试”
-const onFormChange = () => {
-  if (selectedLlm.value && selectedLlm.value.status !== 'untested') {
-    selectedLlm.value.status = 'untested'
-  }
-  llmForm.status = 'untested'
-}
-
 const addLlm = () => {
   selectedLlm.value = null
   isCreating.value = true // 「新增」时表单也要可见(否则用户无处可填)
   Object.assign(llmForm, emptyLlmForm())
-}
-
-const saveLlm = async () => {
-  if (!llmForm.name.trim()) {
-    ElMessage.warning('请输入大模型名称')
-    return
-  }
-
-  if (!llmForm.url.trim() || !llmForm.token.trim()) {
-    ElMessage.warning('请填写API地址和密钥')
-    return
-  }
-
-  saving.value = true
-  try {
-    // type 由 api 层根据 url 推断
-    if (llmForm.id) {
-      await llmApi.update(llmForm.id, { ...llmForm })
-      ElMessage.success('大模型配置更新成功')
-    } else {
-      const created = await llmApi.create({ ...llmForm })
-      llmForm.id = created.id
-      ElMessage.success('大模型配置创建成功')
-      isCreating.value = false
-    }
-    await loadLlmList()
-    selectedLlm.value = llmList.value.find(l => String(l.id) === String(llmForm.id)) || null
-  } catch (e) {
-    ElMessage.error('保存失败，请重试')
-  } finally {
-    saving.value = false // api 抛错时按钮不能永久 loading
-  }
-}
-
-const testConnection = async () => {
-  if (!llmForm.url.trim() || !llmForm.token.trim()) {
-    ElMessage.warning('请填写API地址和密钥后再测试')
-    return
-  }
-
-  testing.value = true
-  try {
-    const result = await llmApi.testConnection(llmForm.id, { ...llmForm })
-    testResult.success = result.success
-    testResult.message = result.message
-    testResult.response = result.response
-    testResult.error = result.error
-    llmForm.status = result.success ? 'tested' : 'failed'
-
-    if (llmForm.id) {
-      await loadLlmList()
-      selectedLlm.value = llmList.value.find(l => String(l.id) === String(llmForm.id)) || null
-    }
-    showTestResult.value = true
-  } catch {
-    ElMessage.error('测试失败，请重试')
-  } finally {
-    testing.value = false // api 抛错时按钮不能永久 loading
-  }
-}
-
-const handleLlmCommand = async (command, llm) => {
-  switch (command) {
-    case 'test':
-      selectLlm(llm)
-      await testConnection() // 必须 await:floating promise 的异常无人接
-      break
-
-    case 'edit':
-      selectLlm(llm)
-      break
-
-    case 'duplicate':
-      await llmApi.copy(llm.id)
-      await loadLlmList()
-      ElMessage.success('大模型配置复制成功')
-      break
-
-    case 'delete':
-      try {
-        await ElMessageBox.confirm(
-            `确定要删除大模型配置 "${llm.name}" 吗？`,
-            '确认删除',
-            { type: 'warning' }
-        )
-
-        await llmApi.remove(llm.id)
-        await loadLlmList()
-        if (selectedLlm.value?.id === llm.id) {
-          selectedLlm.value = llmList.value[0] || null
-          if (selectedLlm.value) {
-            selectLlm(selectedLlm.value)
-          }
-        }
-        ElMessage.success('大模型配置删除成功')
-      } catch (e) {
-        if (isCancelError(e)) return // 用户取消
-        ElMessage.error('删除失败，请重试')
-      }
-      break
-  }
 }
 </script>
 <style scoped>
@@ -720,59 +581,6 @@ const handleLlmCommand = async (command, llm) => {
   color: #909399;
   margin-top: 4px;
   line-height: 1.4;
-}
-
-.test-result {
-  padding: 16px 0;
-}
-
-.result-status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 16px;
-  font-weight: 500;
-  margin-bottom: 16px;
-}
-
-.result-status.success {
-  color: #67c23a;
-}
-
-.result-status.error {
-  color: #f56c6c;
-}
-
-.result-message {
-  color: #606266;
-  margin-bottom: 16px;
-  line-height: 1.5;
-}
-
-.result-response h4,
-.result-error h4 {
-  margin: 0 0 8px 0;
-  color: #303133;
-  font-size: 14px;
-}
-
-.response-content {
-  background: #f0f9ff;
-  padding: 12px;
-  border-radius: 4px;
-  color: #0369a1;
-  line-height: 1.5;
-  border-left: 3px solid #0ea5e9;
-}
-
-.result-error pre {
-  background: #fef2f2;
-  padding: 12px;
-  border-radius: 4px;
-  font-size: 12px;
-  color: #dc2626;
-  white-space: pre-wrap;
-  border-left: 3px solid #ef4444;
 }
 
 /* 确保下拉菜单中的图标和文字对齐 */

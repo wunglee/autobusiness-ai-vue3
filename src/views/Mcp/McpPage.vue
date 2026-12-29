@@ -6,7 +6,7 @@
 
     <div class="mcp-content">
       <div class="mcp-layout">
-        <!-- 左侧：MCP发现服务器 -->
+        <!-- 左侧:MCP发现服务器 -->
         <div class="mcp-servers-panel">
           <div class="panel-header">
             <h3>MCP发现服务器</h3>
@@ -47,7 +47,7 @@
           </div>
         </div>
 
-        <!-- 右侧：MCP服务和配置 -->
+        <!-- 右侧:MCP服务和配置 -->
         <div class="mcp-services-panel">
 
           <!-- MCP服务列表 -->
@@ -93,43 +93,12 @@
             </div>
           </div>
 
-          <!-- 配置信息区域 -->
-          <div class="config-section">
-            <div class="section-header">
-              <h4>配置信息</h4>
-            </div>
-
-            <div class="config-form">
-              <el-form :model="serviceConfig" label-width="100px">
-                <el-form-item label="服务名称">
-                  <el-input v-model="serviceConfig.name" readonly />
-                </el-form-item>
-                <el-form-item label="启动命令">
-                  <el-input v-model="serviceConfig.command" placeholder="请输入启动命令" />
-                </el-form-item>
-                <el-form-item label="参数">
-                  <el-input
-                      v-model="serviceConfig.args"
-                      type="textarea"
-                      :rows="3"
-                      placeholder="请输入命令参数"
-                  />
-                </el-form-item>
-                <el-form-item label="环境变量">
-                  <el-input
-                      v-model="serviceConfig.env"
-                      type="textarea"
-                      :rows="3"
-                      placeholder="KEY1=value1&#10;KEY2=value2"
-                  />
-                </el-form-item>
-                <el-form-item>
-                  <el-button type="primary" @click="saveServiceConfig">保存配置</el-button>
-                  <el-button @click="resetServiceConfig">重置</el-button>
-                </el-form-item>
-              </el-form>
-            </div>
-          </div>
+          <!-- 配置信息区域(子组件,service 为 null 时是新建模式) -->
+          <McpServiceConfigPanel
+              :service="selectedService"
+              @saved="onServiceSaved"
+              @log="addLog"
+          />
 
           <!-- 客户端启动日志 -->
           <div class="logs-section">
@@ -153,38 +122,17 @@
       </div>
     </div>
 
-    <!-- 新增/编辑服务器对话框 -->
-    <el-dialog
+    <!-- 新增/编辑服务器对话框(表单状态在子组件内,保存时回传表单) -->
+    <McpServerDialog
         v-model="showServerDialog"
-        :title="editingServer ? '编辑服务器' : '新增服务器'"
-        width="500px"
-    >
-      <el-form :model="serverForm" label-width="80px">
-        <el-form-item label="名称" required>
-          <el-input v-model="serverForm.name" placeholder="请输入服务器名称" />
-        </el-form-item>
-        <el-form-item label="地址" required>
-          <el-input v-model="serverForm.url" placeholder="请输入服务器地址" />
-        </el-form-item>
-        <el-form-item label="描述">
-          <el-input
-              v-model="serverForm.description"
-              type="textarea"
-              :rows="3"
-              placeholder="请输入服务器描述"
-          />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="showServerDialog = false">取消</el-button>
-        <el-button type="primary" @click="saveServer">保存</el-button>
-      </template>
-    </el-dialog>
+        :editing-server="editingServer"
+        @save="saveServer"
+    />
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Plus,
@@ -197,34 +145,25 @@ import {
 } from '@element-plus/icons-vue'
 import { mcpApi } from '@/api'
 import { isCancelError } from '@/components/isCancelError.js'
+import McpServerDialog from './McpServerDialog.vue'
+import McpServiceConfigPanel from './McpServiceConfigPanel.vue'
+import { useMcpLogs } from './useMcpLogs.js'
 
 // 响应式数据
 const mcpServers = ref([])
 const mcpServices = ref([])
 const selectedServer = ref(null)
 const selectedService = ref(null)
-const logs = ref([])
+
+const { logs, addLog, clearLogs, exportLogs } = useMcpLogs()
 
 const showServerDialog = ref(false)
 const editingServer = ref(null)
-const serverForm = reactive({
-  name: '',
-  url: '',
-  description: ''
-})
-
-const serviceConfig = reactive({
-  name: '',
-  command: '',
-  args: '',
-  env: ''
-})
 
 // 初始化数据
 onMounted(() => {
   loadMcpServers()
   loadMcpServices()
-  resetServiceConfig()
 })
 
 const loadMcpServers = async () => {
@@ -245,11 +184,6 @@ const selectServer = (server) => {
 
 const addServer = () => {
   editingServer.value = null
-  Object.assign(serverForm, {
-    name: '',
-    url: '',
-    description: ''
-  })
   showServerDialog.value = true
 }
 
@@ -257,7 +191,6 @@ const handleServerCommand = (command, server) => {
   switch (command) {
     case 'edit':
       editingServer.value = server
-      Object.assign(serverForm, server)
       showServerDialog.value = true
       break
     case 'delete':
@@ -266,17 +199,13 @@ const handleServerCommand = (command, server) => {
   }
 }
 
-const saveServer = async () => {
-  if (!serverForm.name.trim() || !serverForm.url.trim()) {
-    ElMessage.warning('请填写服务器名称和地址')
-    return
-  }
-
+// 对话框校验通过后的落库分支:有 editingServer 走更新,否则新建
+const saveServer = async (form) => {
   if (editingServer.value) {
-    await mcpApi.updateServer(editingServer.value.id, { ...serverForm })
+    await mcpApi.updateServer(editingServer.value.id, form)
     ElMessage.success('服务器更新成功')
   } else {
-    await mcpApi.createServer({ ...serverForm })
+    await mcpApi.createServer(form)
     ElMessage.success('服务器添加成功')
   }
 
@@ -329,103 +258,15 @@ const toggleService = async (service) => {
   }
 }
 
+// 只换选中项,表单回填由面板组件 watch service 完成
 const configureService = (service) => {
   selectedService.value = service
-  Object.assign(serviceConfig, {
-    name: service.name,
-    command: service.command,
-    args: service.args,
-    env: service.env
-  })
 }
 
-const saveServiceConfig = async () => {
-  if (!serviceConfig.name.trim()) {
-    ElMessage.warning('请填写服务名称')
-    return
-  }
-  if (selectedService.value) {
-    // 编辑服务
-    await mcpApi.updateService(selectedService.value.id, {
-      command: serviceConfig.command,
-      args: serviceConfig.args,
-      env: serviceConfig.env
-    })
-    ElMessage.success('服务配置已保存')
-    addLog('info', `${selectedService.value.name} 配置已更新`)
-    await loadMcpServices()
-    selectedService.value = mcpServices.value.find(s => s.id === selectedService.value.id) || null
-  } else {
-    // 新建服务
-    const newService = await mcpApi.createService({
-      name: serviceConfig.name,
-      command: serviceConfig.command,
-      args: serviceConfig.args,
-      env: serviceConfig.env
-    })
-    ElMessage.success('服务已添加')
-    addLog('info', `${serviceConfig.name} 服务已添加`)
-    await loadMcpServices()
-    // 新增后自动选中
-    const created = mcpServices.value.find(s => s.id === newService.id)
-    if (created) configureService(created)
-  }
-}
-
-// 重置表单
-const resetServiceConfig = () => {
-  if (selectedService.value) {
-    Object.assign(serviceConfig, {
-      name: selectedService.value.name,
-      command: selectedService.value.command,
-      args: selectedService.value.args,
-      env: selectedService.value.env
-    })
-  } else {
-    Object.assign(serviceConfig, {
-      name: '',
-      command: '',
-      args: '',
-      env: ''
-    })
-  }
-}
-
-const addLog = (level, message) => {
-  logs.value.unshift({
-    id: Date.now(),
-    time: new Date().toLocaleString('zh-CN'),
-    level,
-    message
-  })
-
-  // 限制日志数量
-  if (logs.value.length > 100) {
-    logs.value = logs.value.slice(0, 100)
-  }
-}
-
-const clearLogs = () => {
-  logs.value = []
-  ElMessage.success('日志已清空')
-}
-
-const exportLogs = () => {
-  const logText = logs.value.map(log =>
-      `[${log.time}] ${log.level.toUpperCase()}: ${log.message}`
-  ).join('\n')
-
-  const blob = new Blob([logText], { type: 'text/plain' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `mcp-logs-${new Date().toISOString().slice(0, 10)}.txt`
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  URL.revokeObjectURL(url)
-
-  ElMessage.success('日志已导出')
+// 面板保存成功后重载列表并回选(新建 id 由面板从 api 层带回)
+const onServiceSaved = async (serviceId) => {
+  await loadMcpServices()
+  selectedService.value = mcpServices.value.find(s => s.id === serviceId) || null
 }
 </script>
 
@@ -564,6 +405,7 @@ const exportLogs = () => {
   flex: 1;
 }
 
+/* .config-section 是面板子组件的根元素,scoped 样式随根元素 data 属性生效 */
 .services-section,
 .config-section,
 .logs-section {
@@ -638,10 +480,6 @@ const exportLogs = () => {
 
 .service-table td {
   color: #333;
-}
-
-.config-form {
-  padding: 16px;
 }
 
 .config-empty {

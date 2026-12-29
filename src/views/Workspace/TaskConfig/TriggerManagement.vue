@@ -16,10 +16,9 @@
         <el-row :gutter="20">
           <el-col :span="8">
             <el-input
-                v-model="searchQuery"
+                v-model="searchKeyword"
                 placeholder="搜索触发器实例..."
                 :prefix-icon="Search"
-                @input="handleSearch"
             />
           </el-col>
           <el-col :span="6">
@@ -163,181 +162,21 @@
       </div>
     </div>
 
-    <!-- 创建/编辑对话框 -->
-    <el-dialog
+    <!-- 创建/编辑对话框(表单与保存逻辑在子组件,保存成功经 saved 刷新列表) -->
+    <TriggerInstanceDialog
         v-model="showCreateDialog"
-        :title="editMode ? '编辑触发器实例' : '创建触发器实例'"
-        width="800px"
-        :close-on-click-modal="false"
-    >
-      <el-form
-          ref="instanceForm"
-          :model="currentInstance"
-          :rules="formRules"
-          label-width="120px"
-      >
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="实例名称" prop="name">
-              <el-input
-                  v-model="currentInstance.name"
-                  placeholder="请输入触发器实例名称"
-                  maxlength="50"
-                  show-word-limit
-              />
-            </el-form-item>
-          </el-col>
-        </el-row>
-
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="分类" prop="category">
-              <el-select v-model="currentInstance.category" placeholder="选择分类">
-                <el-option label="系统预设" value="condition" />
-                <el-option label="自定义" value="custom" />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="启用状态">
-              <el-switch v-model="currentInstance.enabled" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-
-        <el-form-item label="描述" prop="description">
-          <el-input
-              v-model="currentInstance.description"
-              type="textarea"
-              :rows="3"
-              placeholder="请输入触发器实例描述"
-              maxlength="200"
-              show-word-limit
-          />
-        </el-form-item>
-
-        <!-- 配置参数 -->
-        <el-form-item label="配置参数">
-          <div class="parameters-editor">
-            <div
-                v-for="(param, index) in currentInstance.parametersList"
-                :key="index"
-                class="parameter-item"
-            >
-              <el-row :gutter="12">
-                <el-col :span="8">
-                  <el-input
-                      v-model="param.key"
-                      placeholder="参数名"
-                  />
-                </el-col>
-                <el-col :span="8">
-                  <el-input
-                      v-model="param.value"
-                      placeholder="参数值"
-                  />
-                </el-col>
-                <el-col :span="6">
-                  <el-select v-model="param.type" placeholder="类型">
-                    <el-option label="文本" value="text" />
-                    <el-option label="数字" value="number" />
-                    <el-option label="日期" value="date" />
-                    <el-option label="布尔" value="boolean" />
-                  </el-select>
-                </el-col>
-                <el-col :span="2">
-                  <el-button
-                      type="danger"
-                      :icon="Delete"
-                      @click="removeParameter(index)"
-                      title="删除参数"
-                  />
-                </el-col>
-              </el-row>
-            </div>
-            <el-button
-                type="primary"
-                :icon="Plus"
-                @click="addParameter"
-                plain
-                size="small"
-            >
-              添加参数
-            </el-button>
-          </div>
-        </el-form-item>
-
-        <!-- 触发条件 -->
-        <el-form-item label="触发条件">
-          <div class="conditions-editor">
-            <div
-                v-for="(condition, index) in currentInstance.conditions"
-                :key="index"
-                class="condition-item"
-            >
-              <el-row :gutter="12">
-                <el-col :span="6">
-                  <el-input
-                      v-model="condition.attribute"
-                      placeholder="属性名"
-                  />
-                </el-col>
-                <el-col :span="6">
-                  <el-select v-model="condition.operator" placeholder="操作符">
-                    <el-option label="等于" value="等于" />
-                    <el-option label="不等于" value="不等于" />
-                    <el-option label="大于" value="大于" />
-                    <el-option label="小于" value="小于" />
-                    <el-option label="包含" value="包含" />
-                  </el-select>
-                </el-col>
-                <el-col :span="8">
-                  <el-input
-                      v-model="condition.value"
-                      placeholder="条件值"
-                  />
-                </el-col>
-                <el-col :span="4">
-                  <el-button
-                      type="danger"
-                      :icon="Delete"
-                      @click="removeCondition(index)"
-                      title="删除条件"
-                  />
-                </el-col>
-              </el-row>
-            </div>
-            <el-button
-                type="primary"
-                :icon="Plus"
-                @click="addCondition"
-                plain
-                size="small"
-            >
-              添加条件
-            </el-button>
-          </div>
-        </el-form-item>
-      </el-form>
-
-      <template #footer>
-        <el-button @click="showCreateDialog = false">取消</el-button>
-        <el-button type="primary" @click="saveInstance" :loading="saving">
-          {{ editMode ? '保存' : '创建' }}
-        </el-button>
-      </template>
-    </el-dialog>
+        :instance="editingInstance"
+        @saved="loadInstances"
+    />
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Search,
   More,
-  Plus,
-  Delete,
   DocumentAdd,
   Link,
   Clock,
@@ -346,17 +185,17 @@ import {
 } from '@element-plus/icons-vue'
 import { triggerApi } from '@/api'
 import { isCancelError } from '@/components/isCancelError.js'
+import { useListFilter } from '@/components/useListFilter'
+import TriggerInstanceDialog from './TriggerInstanceDialog.vue'
+// getCategoryColor 与 triggerFormatters 的映射完全一致,收敛到共享模块(同名别名)
+import { getTriggerCategoryColor as getCategoryColor } from './triggerFormatters.js'
 
 // 响应式数据
-const searchQuery = ref('')
 const statusFilter = ref('')
 const categoryFilter = ref('')
 const showCreateDialog = ref(false)
-const editMode = ref(false)
-const saving = ref(false)
-
-// 表单引用
-const instanceForm = ref(null)
+// 编辑目标,null=创建;对话框打开时由子组件深拷贝接管
+const editingInstance = ref(null)
 
 // 触发器实例数据(从 api 加载)
 const triggerInstances = ref([])
@@ -365,75 +204,29 @@ async function loadInstances() {
   triggerInstances.value = await triggerApi.list()
 }
 
-// 当前编辑的触发器实例
-const currentInstance = ref({
-  name: '',
-  description: '',
-  category: '',
-  enabled: true,
-  system: false,
-  parameters: {},
-  parametersList: [],
-  conditions: []
-})
-
-// 表单验证规则
-const formRules = {
-  name: [
-    { required: true, message: '请输入触发器实例名称', trigger: 'blur' },
-    { min: 2, max: 50, message: '长度在 2 到 50 个字符', trigger: 'blur' }
-  ],
-  category: [
-    { required: true, message: '请选择分类', trigger: 'change' }
-  ],
-  description: [
-    { required: true, message: '请输入描述', trigger: 'blur' },
-    { max: 200, message: '描述不能超过200个字符', trigger: 'blur' }
-  ]
-}
-
-// 计算属性
-const filteredInstances = computed(() => {
-  let result = triggerInstances.value
-
-  if (searchQuery.value) {
-    const query = searchQuery.value.toLowerCase()
-    result = result.filter(instance =>
-        instance.name.toLowerCase().includes(query) ||
-        instance.description.toLowerCase().includes(query)
-    )
-  }
-
-  if (statusFilter.value) {
-    result = result.filter(instance =>
-        statusFilter.value === 'enabled' ? instance.enabled : !instance.enabled
-    )
-  }
-
-  if (categoryFilter.value) {
-    result = result.filter(instance => instance.category === categoryFilter.value)
-  }
-
-  return result
-})
+// 搜索走通用 hook;状态/分类与关键字无关,放 customFilter 里常驻生效
+const { searchKeyword, createSearchFilteredList, resetSearch } = useListFilter()
+const filteredInstances = createSearchFilteredList(
+    triggerInstances,
+    ['name', 'description'],
+    (item) => {
+      if (statusFilter.value) {
+        const wantEnabled = statusFilter.value === 'enabled'
+        if (item.enabled !== wantEnabled) return false
+      }
+      if (categoryFilter.value && item.category !== categoryFilter.value) return false
+      return true
+    }
+)
 
 // 方法
 const getCategoryName = (category) => {
+  // 注意:与 triggerFormatters.CATEGORY_NAMES 语义不同(实例分类:系统预设/自定义),不合并
   const names = {
     'condition': '系统预设',
     'custom': '自定义'
   }
   return names[category] || category
-}
-
-const getCategoryColor = (category) => {
-  const colors = {
-    'time': 'success',
-    'event': 'primary',
-    'condition': 'warning',
-    'custom': 'info'
-  }
-  return colors[category] || 'info'
 }
 
 const formatDate = (date) => {
@@ -458,12 +251,8 @@ const getParameterLabel = (key) => {
   return labels[key] || key
 }
 
-const handleSearch = () => {
-  // 搜索逻辑已通过计算属性实现
-}
-
 const clearFilters = () => {
-  searchQuery.value = ''
+  resetSearch()
   statusFilter.value = ''
   categoryFilter.value = ''
 }
@@ -491,14 +280,12 @@ const handleAction = ({ action, instance }) => {
 }
 
 const createTriggerInstance = () => {
-  editMode.value = false
-  resetForm()
+  editingInstance.value = null
   showCreateDialog.value = true
 }
 
 const editInstance = (instance) => {
-  currentInstance.value = JSON.parse(JSON.stringify(instance))
-  editMode.value = true
+  editingInstance.value = instance
   showCreateDialog.value = true
 }
 
@@ -546,85 +333,6 @@ const deleteInstance = async (instance) => {
       // 非取消的真实错误(存储失败等)必须提示
       ElMessage.error('删除失败，请重试')
     }
-  }
-}
-
-const addParameter = () => {
-  currentInstance.value.parametersList.push({
-    key: '',
-    value: '',
-    type: 'text'
-  })
-}
-
-const removeParameter = (index) => {
-  currentInstance.value.parametersList.splice(index, 1)
-}
-
-const addCondition = () => {
-  currentInstance.value.conditions.push({
-    attribute: '',
-    operator: '等于',
-    value: ''
-  })
-}
-
-const removeCondition = (index) => {
-  currentInstance.value.conditions.splice(index, 1)
-}
-
-const resetForm = () => {
-  currentInstance.value = {
-    name: '',
-    description: '',
-    category: '',
-    enabled: true,
-    system: false,
-    parameters: {},
-    parametersList: [],
-    conditions: []
-  }
-  instanceForm.value?.clearValidate()
-}
-
-const saveInstance = async () => {
-  // 校验失败(jsdom 下 validate 恒通过,浏览器正常拦截)
-  try {
-    await instanceForm.value.validate()
-  } catch {
-    return
-  }
-
-  // 落库失败必须提示,不能混进校验的 catch 里静默
-  try {
-    saving.value = true
-
-    // 转换parametersList为parameters对象
-    const parameters = {}
-    currentInstance.value.parametersList.forEach(param => {
-      if (param.key) {
-        parameters[param.key] = param.value
-      }
-    })
-    currentInstance.value.parameters = parameters
-
-    if (editMode.value) {
-      await triggerApi.update(currentInstance.value.id, { ...currentInstance.value })
-      ElMessage.success('触发器实例更新成功')
-    } else {
-      await triggerApi.create({ ...currentInstance.value })
-      ElMessage.success('触发器实例创建成功')
-    }
-    await loadInstances()
-
-    showCreateDialog.value = false
-    editMode.value = false
-    resetForm()
-  } catch (error) {
-    console.error('触发器实例保存失败:', error)
-    ElMessage.error('保存失败，请重试')
-  } finally {
-    saving.value = false
   }
 }
 
@@ -842,23 +550,5 @@ onMounted(loadInstances)
   margin: 8px 0 24px 0;
   font-size: 14px;
   line-height: 1.5;
-}
-
-.parameters-editor,
-.conditions-editor {
-  border: 1px solid #dcdfe6;
-  border-radius: 4px;
-  padding: 16px;
-  background: #fafbfc;
-}
-
-.parameter-item,
-.condition-item {
-  margin-bottom: 12px;
-}
-
-.parameter-item:last-child,
-.condition-item:last-child {
-  margin-bottom: 0;
 }
 </style>

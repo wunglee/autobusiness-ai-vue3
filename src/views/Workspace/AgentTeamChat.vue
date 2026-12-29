@@ -99,23 +99,7 @@
     </div>
 
     <!-- MCP工具列表弹出层 -->
-    <el-popover
-        v-model:visible="showToolsPopover"
-        placement="top"
-        width="300"
-        trigger="click"
-        :virtual-ref="toolsButtonRef"
-        virtual-triggering
-    >
-      <div class="mcp-tools-list">
-        <h4>{{ currentAgent?.name }} - MCP工具</h4>
-        <el-divider />
-        <div v-for="tool in currentAgentTools" :key="tool.id" class="tool-item">
-          <el-icon><Tools /></el-icon>
-          <span>{{ tool.name }}</span>
-        </div>
-      </div>
-    </el-popover>
+    <AgentToolsPopover ref="agentToolsPopover" />
 
     <!-- 调整大小手柄 -->
     <div
@@ -160,41 +144,30 @@
     ></div>
 
     <!-- 智能体管理对话框 -->
-    <el-dialog
+    <AgentManagerDialog
         v-model="showAgentManager"
-        title="管理群成员"
-        width="900px"
-        :append-to-body="true"
-    >
-      <AgentTab
-          :selected-agent-list="selectedAgentList"
-          :global-agents="allAgents"
-          :show-transfer-buttons="true"
-          @update:selected-agent-list="updateSelectedAgents"
-      />
-
-      <template #footer>
-        <el-button @click="showAgentManager = false">取消</el-button>
-        <el-button type="primary" @click="saveAgentSelection">保存</el-button>
-      </template>
-    </el-dialog>
+        :selected-agent-list="selectedAgentList"
+        :all-agents="allAgents"
+        @update:selected-agent-list="updateSelectedAgents"
+        @save="saveAgentSelection"
+    />
   </div>
 </template>
 
 <script setup>
-import { ref, computed, nextTick, onMounted } from 'vue'
+import { ref, nextTick, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   Monitor,
   User,
   Avatar,
-  Setting,
-  Tools
+  Setting
 } from '@element-plus/icons-vue'
-import AgentTab from '../Workspace/ConfigTabs/AgentTab.vue'
+import AgentToolsPopover from './AgentToolsPopover.vue'
+import AgentManagerDialog from './AgentManagerDialog.vue'
 import { agentApi, chatApi } from '@/api'
 import { useFloatingWindow } from '@/components/useFloatingWindow'
-import { findMentionQuery, insertMention, extractMentionedContent } from '@/components/mentionUtils'
+import { useMentionInput } from './useMentionInput'
 
 // Props
 const props = defineProps({
@@ -211,13 +184,6 @@ const chatBody = ref(null)
 const inputPlaceholder = '输入消息，使用 @ 提及智能体...'
 const hasContent = ref(false)
 
-// @提及相关
-const showMentionMenu = ref(false)
-const mentionMenuStyle = ref({})
-const mentionKeyword = ref('')
-const currentMentionPosition = ref(0)
-const currentMentionNode = ref(null) // @ 所在的文本节点(多提及场景必须按节点定位)
-
 // 智能体列表(来自全局智能体配置)
 const allAgents = ref([])
 
@@ -225,11 +191,11 @@ const selectedAgentList = ref([])
 
 const showAgentManager = ref(false)
 
-// MCP工具相关
-const showToolsPopover = ref(false)
-const currentAgent = ref(null)
-const currentAgentTools = ref([])
-const toolsButtonRef = ref(null)
+// MCP工具气泡:状态内聚在子组件,这里只拿引用转发 open()
+const agentToolsPopover = ref(null)
+const showAgentTools = (agent, buttonElement) => {
+  agentToolsPopover.value?.open(agent, buttonElement)
+}
 
 // 浮动窗口:拖拽/缩放/最大化全部由组合式函数承担
 const {
@@ -246,60 +212,27 @@ const {
 // Emits
 const emit = defineEmits(['minimize'])
 
-// 过滤的智能体列表（用于@提及）
-const filteredAgents = computed(() => {
-  if (!mentionKeyword.value) return selectedAgentList.value
-  const keyword = mentionKeyword.value.toLowerCase()
-  return selectedAgentList.value.filter(agent =>
-      agent.name.toLowerCase().includes(keyword)
-  )
+// @提及交互:Selection 探测/菜单定位/内容提取全部内聚在组合式函数
+const {
+  showMentionMenu,
+  mentionMenuStyle,
+  filteredAgents,
+  handleInput,
+  handleKeyDown,
+  handleBlur,
+  selectMention,
+  extractMessageContent
+} = useMentionInput({
+  messageInput,
+  hasContent,
+  selectedAgentList,
+  onSend: () => sendMessage(), // 闭包延迟求值:sendMessage 在交互发生时才被调用
+  onShowAgentTools: showAgentTools
 })
 
 // 窗口控制方法
 const handleMinimize = () => {
   emit('minimize')
-}
-
-// 输入处理
-const handleInput = () => {
-  const text = messageInput.value.textContent ?? ''
-  hasContent.value = text.trim().length > 0
-
-  // 检测@符号:以光标所在的文本节点为作用域(已有提及按钮会污染整体 textContent 的偏移)
-  const selection = window.getSelection()
-  const node = selection?.focusNode
-  const inInput = node && node.nodeType === Node.TEXT_NODE && messageInput.value.contains(node)
-  const query = inInput ? findMentionQuery(node.textContent ?? '', selection.focusOffset) : null
-
-  if (query) {
-    mentionKeyword.value = query.keyword
-    currentMentionPosition.value = query.atIndex
-    currentMentionNode.value = node
-    showMentionMenuAtCursor()
-  } else {
-    showMentionMenu.value = false
-  }
-}
-
-const handleKeyDown = (e) => {
-  if (e.key === 'Enter' && !e.shiftKey) {
-    e.preventDefault()
-    // @菜单打开时 Enter 是"选中首个候选",不是发送(否则半截 @关键字 被原文发出)
-    if (showMentionMenu.value && filteredAgents.value.length > 0) {
-      selectMention(filteredAgents.value[0])
-      return
-    }
-    sendMessage()
-  } else if (e.key === 'Escape' && showMentionMenu.value) {
-    showMentionMenu.value = false
-  }
-}
-
-const handleBlur = () => {
-  // 延迟关闭，以便点击菜单项
-  setTimeout(() => {
-    showMentionMenu.value = false
-  }, 200)
 }
 
 // 粘贴只进纯文本:contenteditable 默认会把富文本 HTML 直接插入活动 DOM,
@@ -308,46 +241,6 @@ const handlePaste = (e) => {
   e.preventDefault()
   const text = e.clipboardData?.getData('text/plain') || ''
   document.execCommand('insertText', false, text)
-}
-
-// 显示@提及菜单
-const showMentionMenuAtCursor = () => {
-  const selection = window.getSelection()
-  const range = selection.getRangeAt(0)
-  const rect = range.getBoundingClientRect()
-  const chatRect = messageInput.value.getBoundingClientRect()
-
-  mentionMenuStyle.value = {
-    left: `${rect.left - chatRect.left}px`,
-    bottom: `${chatRect.bottom - rect.bottom + 30}px`
-  }
-  showMentionMenu.value = true
-}
-
-// 选择提及的智能体
-const selectMention = (agent) => {
-  if (currentMentionNode.value) {
-    insertMention(
-      currentMentionNode.value,
-      agent,
-      currentMentionPosition.value,
-      mentionKeyword.value,
-      (a, iconEl) => showAgentTools(a, iconEl)
-    )
-  }
-  showMentionMenu.value = false
-  hasContent.value = true
-}
-
-// 显示智能体工具
-const showAgentTools = (agent, buttonElement) => {
-  currentAgent.value = agent
-  currentAgentTools.value = agent.tools.map((tool, index) => ({
-    id: index + 1,
-    name: tool
-  }))
-  toolsButtonRef.value = buttonElement
-  showToolsPopover.value = true
 }
 
 // 打开智能体管理
@@ -400,11 +293,6 @@ const sendMessage = async () => {
   hasContent.value = false
 
   scrollToBottom()
-}
-
-// 提取消息内容(文本节点 + 提及按钮,只认已选中的智能体)
-const extractMessageContent = () => {
-  return extractMentionedContent(messageInput.value, selectedAgentList.value)
 }
 
 const scrollToBottom = () => {
@@ -772,25 +660,6 @@ onMounted(async () => {
   width: 10px;
   height: 10px;
   cursor: nw-resize;
-}
-
-/* MCP工具列表样式 */
-.mcp-tools-list h4 {
-  margin: 0 0 8px 0;
-  color: #303133;
-}
-
-.tool-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px;
-  border-radius: 4px;
-  transition: background 0.2s;
-}
-
-.tool-item:hover {
-  background: #f5f7fa;
 }
 
 /* 滚动条样式 */

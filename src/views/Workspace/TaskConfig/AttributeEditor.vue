@@ -126,90 +126,10 @@
         </el-form-item>
       </div>
 
-      <!-- 选择类型配置 -->
-      <div v-if="['select', 'multiselect', 'radio', 'checkbox'].includes(localAttribute.type)" class="form-section">
+      <!-- 选择类型配置:选项增删与排序抽成子组件,详见 AttributeOptionsEditor -->
+      <div v-if="needsOptions" class="form-section">
         <h6 class="section-title">选项配置</h6>
-
-        <div class="options-config">
-          <div class="options-header">
-            <el-form-item label="选项列表" style="margin-bottom: 12px;">
-              <el-button type="primary" size="small" :icon="Plus" @click="addOption">
-                添加选项
-              </el-button>
-              <el-button
-                  v-if="localAttribute.config.options?.length > 0"
-                  type="info"
-                  size="small"
-                  @click="showAdvanced = !showAdvanced"
-              >
-                {{ showAdvanced ? '隐藏' : '显示' }}高级选项
-              </el-button>
-            </el-form-item>
-          </div>
-
-          <div v-if="localAttribute.config.options?.length > 0" class="options-list">
-            <draggable
-                v-model="localAttribute.config.options"
-                :item-key="(item) => item.value || item.id"
-                handle=".option-drag"
-                tag="div"
-                class="drag-container"
-            >
-              <template #item="{ element, index }">
-                <div class="option-item" :key="element.value || element.id || `option-${index}`">
-                  <div class="option-drag">
-                    <el-icon><DCaret /></el-icon>
-                  </div>
-                  <div class="option-content">
-                    <el-input
-                        v-model="element.label"
-                        placeholder="显示文本"
-                        size="small"
-                        style="flex: 1;"
-                    />
-                    <el-input
-                        v-model="element.value"
-                        placeholder="选项值"
-                        size="small"
-                        style="flex: 1;"
-                        @input="(val) => handleOptionValueInput(element, val)"
-                    />
-                    <el-color-picker
-                        v-if="showAdvanced"
-                        v-model="element.color"
-                        size="small"
-                        show-alpha
-                    />
-                  </div>
-                  <el-button
-                      type="text"
-                      :icon="Delete"
-                      @click="removeOption(index)"
-                      :disabled="localAttribute.config.options.length <= 1"
-                  />
-                </div>
-              </template>
-            </draggable>
-          </div>
-
-          <div v-else class="no-options">
-            <p>暂无选项，点击"添加选项"创建</p>
-          </div>
-        </div>
-
-        <el-row v-if="['multiselect', 'checkbox'].includes(localAttribute.type)" :gutter="16">
-          <el-col :span="10">
-            <el-form-item label="最多选择">
-              <el-input-number
-                  v-model="localAttribute.config.maxSelect"
-                  :min="1"
-                  :max="localAttribute.config.options?.length || 1"
-                  style="width: 100%"
-                  placeholder="不限制"
-              />
-            </el-form-item>
-          </el-col>
-        </el-row>
+        <AttributeOptionsEditor :attribute="localAttribute" />
       </div>
 
       <!-- 日期类型配置 -->
@@ -402,8 +322,8 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Plus, Delete, DCaret } from '@element-plus/icons-vue'
-import draggable from 'vuedraggable'
+import AttributeOptionsEditor from './AttributeOptionsEditor.vue'
+import { getDefaultConfig, getDefaultValidation, attributeTypeGroups } from './attributeDefaults.js'
 
 // Props
 const props = defineProps({
@@ -423,42 +343,11 @@ const emit = defineEmits(['save', 'cancel'])
 // 响应式数据
 const formRef = ref(null)
 const localAttribute = ref({})
-const showAdvanced = ref(false)
 
 // 计算属性
 const needsOptions = computed(() => {
   return ['select', 'multiselect', 'radio', 'checkbox'].includes(localAttribute.value.type || '')
 })
-
-// 获取默认配置
-const getDefaultConfig = (type) => {
-  const configs = {
-    'select': { options: [] },
-    'multiselect': { options: [] },
-    'radio': { options: [] },
-    'checkbox': { options: [] },
-    'textarea': { rows: 3 },
-    'currency': { currency: 'CNY' },
-    'date': { format: 'YYYY-MM-DD' },
-    'datetime': { format: 'YYYY-MM-DD HH:mm:ss' },
-    'file': { accept: '', maxSize: 10, maxCount: 1 }
-  }
-  return configs[type] || {}
-}
-
-// 获取默认验证规则
-const getDefaultValidation = (type) => {
-  const validations = {
-    'text': { maxLength: 255 },
-    'textarea': { maxLength: 1000 },
-    'url': { maxLength: 500, isUrl: true },
-    'number': { min: null, max: null, precision: 0 },
-    'currency': { min: 0, max: 999999999, precision: 2 },
-    'percentage': { min: 0, max: 100, precision: 2 },
-    'file': { fileTypes: '', maxFileSize: 10 }
-  }
-  return validations[type] || {}
-}
 
 // 初始化属性数据
 const initializeAttribute = () => {
@@ -496,13 +385,7 @@ const initializeAttribute = () => {
 
   // 确保选项数组中每个选项都有唯一标识
   if (localAttribute.value.config.options && Array.isArray(localAttribute.value.config.options)) {
-    localAttribute.value.config.options = localAttribute.value.config.options.map((option, index) => ({
-      ...option,
-      id: option.id || option.value || `option-${Date.now()}-${index}`,
-      value: option.value || `option_${index + 1}`,
-      label: option.label || `选项 ${index + 1}`,
-      color: option.color || '#409eff'
-    }))
+    normalizeOptions()
   } else if (needsOptions.value && !localAttribute.value.config.options) {
     // 如果是需要选项的类型但没有选项，创建一个默认选项
     localAttribute.value.config.options = [{
@@ -514,56 +397,23 @@ const initializeAttribute = () => {
   }
 }
 
+// 规范化选项:补齐 id/value/label/color 缺省字段,旧数据可能缺这些字段
+const normalizeOptions = () => {
+  localAttribute.value.config.options = localAttribute.value.config.options.map((option, index) => ({
+    ...option,
+    id: option.id || option.value || `option-${Date.now()}-${index}`,
+    value: option.value || `option_${index + 1}`,
+    label: option.label || `选项 ${index + 1}`,
+    color: option.color || '#409eff'
+  }))
+}
+
 // 监听外部属性变化
 watch(() => props.attribute, (newAttribute) => {
   if (newAttribute) {
     initializeAttribute()
   }
 }, { immediate: true, deep: true })
-
-// 属性类型分组
-const attributeTypeGroups = ref([
-  {
-    label: '文本输入',
-    types: [
-      { label: '单行文本', value: 'text', icon: '📝' },
-      { label: '多行文本', value: 'textarea', icon: '📄' },
-      { label: '链接', value: 'url', icon: '🔗' }
-    ]
-  },
-  {
-    label: '数值输入',
-    types: [
-      { label: '数字', value: 'number', icon: '🔢' },
-      { label: '货币', value: 'currency', icon: '💰' },
-      { label: '百分比', value: 'percentage', icon: '📊' }
-    ]
-  },
-  {
-    label: '选择输入',
-    types: [
-      { label: '单选下拉', value: 'select', icon: '📋' },
-      { label: '多选下拉', value: 'multiselect', icon: '☑️' },
-      { label: '单选按钮', value: 'radio', icon: '🔘' },
-      { label: '复选框', value: 'checkbox', icon: '✅' }
-    ]
-  },
-  {
-    label: '日期时间',
-    types: [
-      { label: '日期', value: 'date', icon: '📅' },
-      { label: '日期时间', value: 'datetime', icon: '🕐' }
-    ]
-  },
-  {
-    label: '其他',
-    types: [
-      { label: '文件上传', value: 'file', icon: '📎' },
-      { label: '用户选择', value: 'user_select', icon: '👤' },
-      { label: '智能体选择', value: 'agent_select', icon: '🤖' }
-    ]
-  }
-])
 
 // 处理键名输入
 const handleKeyInput = (value) => {
@@ -596,38 +446,6 @@ const handleTypeChange = (newType) => {
     default:
       localAttribute.value.default = ''
   }
-}
-
-// 添加选项
-const addOption = () => {
-  if (!localAttribute.value.config.options) {
-    localAttribute.value.config.options = []
-  }
-
-  const optionCount = localAttribute.value.config.options.length
-  const newOption = {
-    id: `option-${Date.now()}-${Math.random()}`,
-    label: `选项 ${optionCount + 1}`,
-    value: `option_${optionCount + 1}`,
-    color: '#409eff'
-  }
-
-  localAttribute.value.config.options.push(newOption)
-}
-
-// 移除选项
-const removeOption = (index) => {
-  if (localAttribute.value.config.options.length > 1) {
-    localAttribute.value.config.options.splice(index, 1)
-  } else {
-    ElMessage.warning('至少需要保留一个选项')
-  }
-}
-
-// 处理选项值输入
-const handleOptionValueInput = (option, value) => {
-  // 清理选项值，只保留字母、数字和下划线
-  option.value = value.replace(/[^a-zA-Z0-9_]/g, '').toLowerCase()
 }
 
 // 保存
@@ -772,68 +590,6 @@ const handleCancel = () => {
   font-size: 13px;
 }
 
-.options-config {
-  border: 1px solid #e4e7ed;
-  border-radius: 6px;
-  overflow: hidden;
-}
-
-.options-header {
-  padding: 12px 16px;
-  background: #f8f9fa;
-  border-bottom: 1px solid #e4e7ed;
-}
-
-.options-list {
-  max-height: 200px;
-  overflow-y: auto;
-}
-
-.drag-container {
-  min-height: 40px;
-}
-
-.option-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  border-bottom: 1px solid #f0f0f0;
-}
-
-.option-item:last-child {
-  border-bottom: none;
-}
-
-.option-drag {
-  cursor: move;
-  color: #c0c4cc;
-  display: flex;
-  align-items: center;
-}
-
-.option-drag:hover {
-  color: #909399;
-}
-
-.option-content {
-  flex: 1;
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.no-options {
-  padding: 40px 20px;
-  text-align: center;
-  color: #909399;
-}
-
-.no-options p {
-  margin: 0;
-  font-size: 14px;
-}
-
 .editor-footer {
   display: flex;
   justify-content: flex-end;
@@ -844,36 +600,21 @@ const handleCancel = () => {
 }
 
 /* 滚动条样式 */
-.attr-form::-webkit-scrollbar,
-.options-list::-webkit-scrollbar {
+.attr-form::-webkit-scrollbar {
   width: 6px;
 }
 
-.attr-form::-webkit-scrollbar-track,
-.options-list::-webkit-scrollbar-track {
+.attr-form::-webkit-scrollbar-track {
   background: #f1f1f1;
   border-radius: 3px;
 }
 
-.attr-form::-webkit-scrollbar-thumb,
-.options-list::-webkit-scrollbar-thumb {
+.attr-form::-webkit-scrollbar-thumb {
   background: #c1c1c1;
   border-radius: 3px;
 }
 
-.attr-form::-webkit-scrollbar-thumb:hover,
-.options-list::-webkit-scrollbar-thumb:hover {
+.attr-form::-webkit-scrollbar-thumb:hover {
   background: #a8a8a8;
-}
-
-/* 拖拽样式 */
-.sortable-ghost {
-  opacity: 0.5;
-  background: #e6f4ff;
-}
-
-.sortable-chosen {
-  transform: scale(1.02);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 </style>

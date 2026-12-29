@@ -164,8 +164,12 @@ const priority = computed(() => {
 const customAttributes = computed(() => {
   if (!props.taskType?.attributes || !props.task.attributes) return []
 
+  // 值存在判断用 null/undefined 语义:0/false/'' 都是合法属性值
   return props.taskType.attributes
-      .filter(attr => props.task.attributes[attr.key])
+      .filter(attr => {
+        const value = props.task.attributes[attr.key]
+        return value !== null && value !== undefined && value !== ''
+      })
       .map(attr => ({
         ...attr,
         value: props.task.attributes[attr.key]

@@ -209,7 +209,6 @@ const messageInput = ref(null)
 const chatBody = ref(null)
 const inputPlaceholder = '输入消息，使用 @ 提及智能体...'
 const hasContent = ref(false)
-const mentionedAgents = ref([]) // 存储已提及的智能体
 
 // @提及相关
 const showMentionMenu = ref(false)
@@ -284,6 +283,11 @@ const handleInput = () => {
 const handleKeyDown = (e) => {
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault()
+    // @菜单打开时 Enter 是"选中首个候选",不是发送(否则半截 @关键字 被原文发出)
+    if (showMentionMenu.value && filteredAgents.value.length > 0) {
+      selectMention(filteredAgents.value[0])
+      return
+    }
     sendMessage()
   } else if (e.key === 'Escape' && showMentionMenu.value) {
     showMentionMenu.value = false
@@ -323,7 +327,6 @@ const selectMention = (agent) => {
     )
   }
   showMentionMenu.value = false
-  mentionedAgents.value.push(agent)
   hasContent.value = true
 }
 
@@ -356,10 +359,13 @@ const saveAgentSelection = () => {
 }
 
 // 发送消息(持久化与模拟回复在 chatApi;回复不 await,后台逐条到达)
+const sending = ref(false)
 const sendMessage = async () => {
+  if (sending.value) return // in-flight 守卫:连点/连按 Enter 不重复落库
   const content = extractMessageContent()
   if (!content.text.trim() && content.mentions.length === 0) return
 
+  sending.value = true
   let userMessage
   try {
     userMessage = await chatApi.sendMessage(props.workspaceId, {
@@ -369,8 +375,10 @@ const sendMessage = async () => {
   } catch (e) {
     // 落库失败不能静默:输入保留,提示用户
     ElMessage.error('发送失败，请重试')
+    sending.value = false
     return
   }
+  sending.value = false
   messages.value.push(userMessage)
 
   chatApi.generateReplies(props.workspaceId, content.mentions, (reply) => {
@@ -381,7 +389,6 @@ const sendMessage = async () => {
   // 清空输入框(textContent 等效清空所有子节点,避免 innerHTML)
   messageInput.value.textContent = ''
   hasContent.value = false
-  mentionedAgents.value = []
 
   scrollToBottom()
 }

@@ -24,15 +24,23 @@ const okEmpty = () => ({ ok: true, status: 204, text: async () => '' })
 const errStatus = (status) => ({ ok: false, status, text: async () => '' })
 
 describe('httpDriver 请求形状', () => {
-  test('getCollection 发 GET /api/:collection 并解析 JSON', async () => {
+  test('getCollection 发 GET /api/:collection 并解析 JSON(不带 Content-Type,防 CORS 预检)', async () => {
     mockFetch.mockResolvedValue(okJson([{ id: 1, name: '测试' }]))
 
     const result = await httpDriver.getCollection('tasks')
 
     expect(mockFetch).toHaveBeenCalledWith('/api/tasks', expect.objectContaining({
-      headers: { 'Content-Type': 'application/json' }
+      headers: {}
     }))
     expect(result).toEqual([{ id: 1, name: '测试' }])
+  })
+
+  test('getCollection 空集合(204 与 200 空体)归一为 [],不违反 Promise<Array> 契约', async () => {
+    mockFetch.mockResolvedValueOnce(okEmpty())
+    expect(await httpDriver.getCollection('tasks')).toEqual([])
+
+    mockFetch.mockResolvedValueOnce({ ok: true, status: 200, text: async () => '' })
+    expect(await httpDriver.getCollection('tasks')).toEqual([])
   })
 
   test('saveCollection 发 PUT 并序列化负载', async () => {

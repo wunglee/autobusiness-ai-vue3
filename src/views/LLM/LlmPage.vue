@@ -70,9 +70,9 @@
           </div>
         </div>
 
-        <!-- 右侧：配置表单 -->
+        <!-- 右侧：配置表单(选中某项或「新增」时都渲染表单) -->
         <div class="llm-config-panel">
-          <div v-if="selectedLlm" class="llm-form-container">
+          <div v-if="selectedLlm || isCreating" class="llm-form-container">
             <div class="panel-header">
               <h3>配置</h3>
               <div class="header-actions">
@@ -370,6 +370,7 @@ import { isCancelError } from '@/components/isCancelError.js'
 // 响应式数据
 const llmList = ref([])
 const selectedLlm = ref(null)
+const isCreating = ref(false) // 「新增」状态:无选中项时也渲染空白表单
 const testing = ref(false)
 const saving = ref(false)
 const showTestResult = ref(false)
@@ -413,19 +414,20 @@ const loadLlmList = async () => {
 }
 
 const selectLlm = (llm) => {
+  isCreating.value = false
   selectedLlm.value = llm
-  // 填充表单
+  // 填充表单(假值合法:temperature=0 是确定性输出,不能 || 回填)
   Object.assign(llmForm, {
     id: llm.id,
     name: llm.name,
     url: llm.url,
     token: llm.token || '',
     model: llm.model,
-    temperature: llm.temperature || 0.7,
-    maxTokens: llm.maxTokens || 4096,
-    topP: llm.topP || 1.0,
-    frequencyPenalty: llm.frequencyPenalty || 0.0,
-    presencePenalty: llm.presencePenalty || 0.0,
+    temperature: llm.temperature ?? 0.7,
+    maxTokens: llm.maxTokens ?? 4096,
+    topP: llm.topP ?? 1.0,
+    frequencyPenalty: llm.frequencyPenalty ?? 0.0,
+    presencePenalty: llm.presencePenalty ?? 0.0,
     systemPrompt: llm.systemPrompt || '',
     description: llm.description || '',
     timeout: llm.timeout || 30,
@@ -444,6 +446,7 @@ const onFormChange = () => {
 
 const addLlm = () => {
   selectedLlm.value = null
+  isCreating.value = true // 「新增」时表单也要可见(否则用户无处可填)
   Object.assign(llmForm, {
     id: null,
     name: '',
@@ -475,19 +478,24 @@ const saveLlm = async () => {
   }
 
   saving.value = true
-
-  // type 由 api 层根据 url 推断
-  if (llmForm.id) {
-    await llmApi.update(llmForm.id, { ...llmForm })
-    ElMessage.success('大模型配置更新成功')
-  } else {
-    const created = await llmApi.create({ ...llmForm })
-    llmForm.id = created.id
-    ElMessage.success('大模型配置创建成功')
+  try {
+    // type 由 api 层根据 url 推断
+    if (llmForm.id) {
+      await llmApi.update(llmForm.id, { ...llmForm })
+      ElMessage.success('大模型配置更新成功')
+    } else {
+      const created = await llmApi.create({ ...llmForm })
+      llmForm.id = created.id
+      ElMessage.success('大模型配置创建成功')
+      isCreating.value = false
+    }
+    await loadLlmList()
+    selectedLlm.value = llmList.value.find(l => l.id === llmForm.id) || null
+  } catch (e) {
+    ElMessage.error('保存失败，请重试')
+  } finally {
+    saving.value = false // api 抛错时按钮不能永久 loading
   }
-  await loadLlmList()
-  selectedLlm.value = llmList.value.find(l => l.id === llmForm.id) || null
-  saving.value = false
 }
 
 const testConnection = async () => {

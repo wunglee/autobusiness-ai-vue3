@@ -207,4 +207,21 @@ describe('AgentConfigPage 描述保存与标签切换', () => {
     expect(tabs[1].classes()).toContain('active')
     expect(wrapper.findComponent(MCPConfigPanel).exists()).toBe(true)
   })
+
+  test('MCP 标签页点保存不报假成功(提示实时保存)', async () => {
+    const { agentApi } = await import('@/api')
+    const spy = vi.spyOn(agentApi, 'update')
+    const wrapper = await mountPage()
+    await wrapper.findAll('.tab')[1].trigger('click')
+    await flushAsync()
+
+    // MCP 页 descPanel 已卸载,save 载荷为 null → 提示实时保存,不弹"配置已保存"
+    await wrapper.find('.submit-btn').trigger('click')
+    await flushAsync()
+
+    expect(ElMessage.info).toHaveBeenCalledWith('MCP 绑定已实时保存')
+    expect(ElMessage.success).not.toHaveBeenCalledWith('配置已保存')
+    expect(spy).not.toHaveBeenCalled() // 绑定本就实时落库
+    spy.mockRestore()
+  })
 })

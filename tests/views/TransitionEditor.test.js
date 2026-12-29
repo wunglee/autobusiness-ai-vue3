@@ -190,6 +190,29 @@ describe('TransitionEditor 触发器配置对话框', () => {
     expect(wrapper.emitted('update').at(-1)[0].triggerInstances[0].name).toBe('新配置')
   })
 
+  test('编辑后取消:不污染原实例(深拷贝)', async () => {
+    const wrapper = mountEditor(makeTransition({
+      triggerInstances: [{ name: '原配置', triggerType: 'time', enabled: true, conditions: [], executionTiming: 'immediate', selectedTriggers: [1] }]
+    }))
+    await wrapper.findAll('.instance-actions button')[0].trigger('click')
+    await flushAsync()
+
+    // 添加一个条件后取消
+    const addCondBtn = wrapper.findAll('.el-dialog button').find(b => b.text().includes('添加条件'))
+    await addCondBtn.trigger('click')
+    await wrapper.findAll('.el-dialog__footer button')[0].trigger('click') // 取消
+    await flushAsync()
+
+    // 浅拷贝共享引用时,原实例的 conditions 已被污染(取消失效)
+    const emitted = wrapper.emitted('update') ?? []
+    const last = emitted.at(-1)?.[0]
+    if (last) {
+      expect(last.triggerInstances[0].conditions).toHaveLength(0)
+    }
+    // 无 update 发出且实例未被污染——断言通过 props 传回的实例条件仍为空
+    expect(wrapper.props('transition').triggerInstances[0].conditions).toHaveLength(0)
+  })
+
   test('删除实例:确认后移除并 emit', async () => {
     const wrapper = mountEditor(makeTransition({
       triggerInstances: [{ name: '将被删', triggerType: 'time', enabled: true, conditions: [], executionTiming: 'immediate' }]

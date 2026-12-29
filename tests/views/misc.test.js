@@ -68,18 +68,22 @@ describe('WorkspaceLayout 布局', () => {
 })
 
 describe('ResizableDivider 拖拽分隔条', () => {
-  test('拖动时按位移差 emit drag 事件,松开后停止', async () => {
+  test('拖动时按增量位移 emit,松开后停止', async () => {
     const wrapper = mountView(ResizableDivider)
 
     await wrapper.find('.resizable-divider').trigger('mousedown', { clientX: 100 })
     document.dispatchEvent(new MouseEvent('mousemove', { clientX: 130 }))
+    document.dispatchEvent(new MouseEvent('mousemove', { clientX: 140 }))
 
-    expect(wrapper.emitted('drag')).toBeTruthy()
-    expect(wrapper.emitted('drag')[0]).toEqual([30])
+    const drags = wrapper.emitted('drag')
+    expect(drags).toBeTruthy()
+    // 增量协议:第一次 +30,第二次 +10(不是累积 +40 —— 杀增量的变异必须红)
+    expect(drags[0]).toEqual([30])
+    expect(drags[1]).toEqual([10])
 
     document.dispatchEvent(new MouseEvent('mouseup'))
     document.dispatchEvent(new MouseEvent('mousemove', { clientX: 200 }))
-    expect(wrapper.emitted('drag')).toHaveLength(1)
+    expect(drags).toHaveLength(2)
   })
 })
 
@@ -117,5 +121,22 @@ describe('useNamedEntityActions 命名实体操作 hook', () => {
 
     ElMessageBox.confirm.mockRejectedValueOnce(new Error('cancel'))
     await expect(handleDelete('目标')).resolves.toBe(false)
+  })
+
+  test('非取消类错误上抛,不静默(isCancelError 契约)', async () => {
+    // 网络/内部错误必须上抛给调用方,不能与"用户取消"混淆
+    ElMessageBox.confirm.mockRejectedValueOnce(new Error('network down'))
+    const { handleDelete } = useNamedEntityActions()
+    await expect(handleDelete('目标')).rejects.toThrow('network down')
+
+    ElMessageBox.prompt.mockRejectedValueOnce(new Error('db gone'))
+    const { handleCreate } = useNamedEntityActions()
+    await expect(handleCreate()).rejects.toThrow('db gone')
+  })
+
+  test('handleRename 的非取消错误同样上抛', async () => {
+    ElMessageBox.prompt.mockRejectedValueOnce(new Error('storage full'))
+    const { handleRename } = useNamedEntityActions()
+    await expect(handleRename('旧名称')).rejects.toThrow('storage full')
   })
 })

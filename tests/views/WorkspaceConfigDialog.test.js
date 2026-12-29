@@ -159,10 +159,11 @@ describe('WorkspaceConfigDialog 文件集 Tab', () => {
 describe('WorkspaceConfigDialog 数据源 Tab', () => {
   const dsRow = { id: 1, name: '用户数据库', type: 'mysql', status: 'tested' }
 
-  test('选中数据源添加到工作区', async () => {
+  test('选中数据源添加到工作区,左表同步排除', async () => {
     const wrapper = await mountDialog()
     const tab = wrapper.findComponent(DatasourceTab)
     const tables = tab.findAllComponents({ name: 'ElTable' })
+    const leftCountBefore = tables[0].findAll('.el-table__row').length
 
     await tables[0].vm.$emit('selection-change', [dsRow])
     await tab.findAll('button').find(b => b.text().includes('添加到工作区')).trigger('click')
@@ -170,6 +171,15 @@ describe('WorkspaceConfigDialog 数据源 Tab', () => {
 
     expect(tab.find('.selected-count').text()).toBe('1 个')
     expect(tables[1].findAll('.el-table__row')).toHaveLength(1)
+    // 添加后左表必须排除该项(此前裸数组快照导致排除失效)
+    expect(tables[0].findAll('.el-table__row').length).toBe(leftCountBefore - 1)
+  })
+
+  test('状态枚举与数据层对齐:tested 显示已测试', async () => {
+    const wrapper = await mountDialog()
+    const tab = wrapper.findComponent(DatasourceTab)
+    // 数据层用 tested/untested/failed,判断必须是 tested(此前用 connected 恒显示未测试)
+    expect(tab.text()).toContain('已测试')
   })
 
   test('从工作区移除数据源', async () => {

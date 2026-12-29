@@ -257,8 +257,8 @@ const emit = defineEmits([
   'delete'
 ])
 
-// 响应式数据
-const localTask = ref({ ...props.task })
+// 响应式数据(attributes 独立拷贝:v-model 直接绑它,共享引用会污染 props 嵌套对象)
+const localTask = ref({ ...props.task, attributes: { ...(props.task.attributes || {}) } })
 
 // 计算属性
 const customAttributes = computed(() => {
@@ -284,7 +284,7 @@ const budgetProgressColor = computed(() => {
 
 // 监听任务变化
 watch(() => props.task, (newTask) => {
-  localTask.value = { ...newTask }
+  localTask.value = { ...newTask, attributes: { ...(newTask.attributes || {}) } }
 }, { immediate: true })
 
 // 方法

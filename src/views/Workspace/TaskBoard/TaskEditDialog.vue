@@ -421,6 +421,7 @@ watch(() => props.task, (newTask) => {
 const initForm = () => {
   if (!props.task) return
 
+  // attributes 独立浅拷贝并各自成对象:重置时若共享引用,改属性会污染快照
   const taskData = {
     title: props.task.title || '',
     description: props.task.description || '',
@@ -432,8 +433,8 @@ const initForm = () => {
     attributes: { ...props.task.attributes } || {}
   }
 
-  form.value = taskData
-  originalForm.value = { ...taskData }
+  form.value = { ...taskData, attributes: { ...taskData.attributes } }
+  originalForm.value = taskData
 
   // 清除验证状态
   nextTick(() => {
@@ -503,7 +504,8 @@ const handleCancel = () => {
 }
 
 const handleReset = () => {
-  form.value = { ...originalForm.value }
+  // attributes 也要独立拷贝(共享引用会让"修改属性"穿透重置)
+  form.value = { ...originalForm.value, attributes: { ...originalForm.value.attributes } }
   nextTick(() => {
     formRef.value?.clearValidate()
   })
@@ -520,24 +522,13 @@ const handleConfirm = async () => {
 
   // 注:剩余预算 ≤ 总预算由 el-input-number :max 在输入侧钳制保证,
   // 此处不再重复检查(曾经的交叉检查因上游钳制恒不可达,已删)
-
-  try {
-    submitting.value = true
-
-    // 构造更新数据;成功提示由父组件在真实落库后发出
-    const updatedTask = {
-      ...props.task,
-      ...form.value,
-      updatedAt: new Date()
-    }
-
-    emit('confirm', updatedTask)
-    visible.value = false
-  } catch (error) {
-    ElMessage.error('保存失败，请重试')
-  } finally {
-    submitting.value = false
+  const updatedTask = {
+    ...props.task,
+    ...form.value,
+    updatedAt: new Date()
   }
+
+  emit('confirm', updatedTask) // 弹窗不自行关闭:父组件落库成功才关,失败时表单不丢
 }
 
 const handleClose = () => {

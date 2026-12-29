@@ -296,6 +296,14 @@ const selectDatasource = (ds) => {
 
 // 3. 新建时取消选中并清空表单(草稿仅为展示状态,保存时才持久化)
 const createDatasource = () => {
+  // 已有未保存的草稿时先聚焦它,不重复创建(否则列表出现重复 __draft__ key)
+  const existingDraft = datasourceList.value.find(d => d.id === '__draft__')
+  if (existingDraft) {
+    selectedDatasource.value = existingDraft
+    Object.assign(datasourceForm, existingDraft)
+    ElMessage.info('已存在未保存的新建草稿')
+    return
+  }
   // 草稿用固定 id,保存成功后由 api 分配真实 id
   const newDs = {
     id: '__draft__',
@@ -335,21 +343,26 @@ const saveDatasource = async () => {
     return
   }
   saving.value = true
-  const isDraft = !datasourceForm.id || datasourceForm.id === '__draft__'
-  if (!isDraft) {
-    await datasourceApi.update(datasourceForm.id, { ...datasourceForm })
-    ElMessage.success('数据源更新成功')
-  } else {
-    const { id: _draftId, ...data } = datasourceForm
-    await datasourceApi.create(data)
-    ElMessage.success('数据源创建成功')
+  try {
+    const isDraft = !datasourceForm.id || datasourceForm.id === '__draft__'
+    if (!isDraft) {
+      await datasourceApi.update(datasourceForm.id, { ...datasourceForm })
+      ElMessage.success('数据源更新成功')
+    } else {
+      const { id: _draftId, ...data } = datasourceForm
+      await datasourceApi.create(data)
+      ElMessage.success('数据源创建成功')
+    }
+    await loadDatasourceList()
+    // 保存后选中对应项
+    const saved = datasourceList.value.find(ds => ds.id === datasourceForm.id)
+        || datasourceList.value[datasourceList.value.length - 1]
+    if (saved) selectDatasource(saved)
+  } catch (e) {
+    ElMessage.error('保存失败，请重试')
+  } finally {
+    saving.value = false // api 抛错时按钮不能永久 loading
   }
-  await loadDatasourceList()
-  // 保存后选中对应项
-  const saved = datasourceList.value.find(ds => ds.id === datasourceForm.id)
-      || datasourceList.value[datasourceList.value.length - 1]
-  if (saved) selectDatasource(saved)
-  saving.value = false
 }
 
 const testConnection = async () => {

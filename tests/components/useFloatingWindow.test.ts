@@ -74,6 +74,36 @@ describe('useFloatingWindow 拖拽', () => {
     expect(win.isDragging.value).toBe(false)
   })
 
+  test('最大化时缩放被忽略(startResize 与 startDrag 一致拦截)', () => {
+    const { api: win } = mountWindow()
+    win.toggleMaximize()
+    win.startResize('e')
+    // 最大化下缩放在还原时被 savedPosition 覆盖,纯属静默丢失,必须拦截
+    expect(win.isResizing.value).toBe(false)
+    move(900, 0)
+    expect(win.position.width).toBe(500)
+  })
+
+  test('最大化时改动被还原时丢弃(savedPosition 覆盖)', () => {
+    const { api: win } = mountWindow()
+    win.toggleMaximize()
+    // 最大化期间直接改 position(模拟最大化下的残留改动)
+    win.position.x = 999
+    win.toggleMaximize()
+    // 还原必须回到最大化前的位置,999 被覆盖
+    expect(win.position.x).toBe(100)
+    expect(win.position.width).toBe(500)
+  })
+
+  test('growEast 有视口右缘上限(与 growWest 对称)', () => {
+    const { api: win } = mountWindow()
+    win.startResize('e')
+    move(5000, 0) // 向右拖出视口
+    // 右边界 = initialPos.x + width ≤ innerWidth(1024):width ≤ 924
+    expect(win.position.width).toBe(924)
+    up()
+  })
+
   test('按下点在忽略选择器内时不启动拖拽', () => {
     const { api: win } = mountWindow()
     const controls = document.createElement('div')
@@ -91,7 +121,7 @@ describe('useFloatingWindow 拖拽', () => {
 })
 
 describe('useFloatingWindow 缩放', () => {
-  test('e 方向加宽,s 方向加高,均有最小值钳制', () => {
+  test('e 方向加宽(有视口上限),s 方向加高(有底边上限),均有最小值钳制', () => {
     const { api: win } = mountWindow({ minWidth: 400, minHeight: 300 })
     win.startResize('e')
     move(700, 0) // 右边缘 600 → +100
@@ -101,8 +131,8 @@ describe('useFloatingWindow 缩放', () => {
     up()
 
     win.startResize('s')
-    move(0, 800) // 下边缘 700 → +100
-    expect(win.position.height).toBe(700)
+    move(0, 800) // raw 700,但底边上限 = 768-100 = 668
+    expect(win.position.height).toBe(668)
     move(0, -9999)
     expect(win.position.height).toBe(300)
     up()
@@ -153,25 +183,28 @@ describe('useFloatingWindow 缩放', () => {
     const { api: win } = mountWindow()
     win.startResize('se')
     move(700, 800)
-    expect([win.position.width, win.position.height]).toEqual([600, 700])
+    // e: raw 600(未触上限 924);s: raw 700 → 底边上限 668
+    expect([win.position.width, win.position.height]).toEqual([600, 668])
     up()
 
     win.startResize('nw')
-    move(50, 70) // y=70 ≥ topOffset 64,不钳
+    move(50, 70) // y=70 ≥ topOffset 64,不钳;h 锚底边: 100+668-70=698
     expect([win.position.x, win.position.y, win.position.width, win.position.height])
-      .toEqual([50, 70, 650, 730])
+      .toEqual([50, 70, 650, 698])
     up()
 
     win.startResize('ne')
     move(800, 100)
-    expect(win.position.width).toBe(750) // e: 800 - (50+650)
-    expect(win.position.y).toBe(100)     // n: 70 → 100 收 30
+    expect(win.position.width).toBe(750)  // e: 800 - (50+650)
+    expect(win.position.y).toBe(100)      // n: 70 → 100
+    expect(win.position.height).toBe(668) // 上限: 768-100
     up()
 
     win.startResize('sw')
     move(0, 900)
     expect(win.position.x).toBe(0)
-    expect(win.position.width).toBe(800) // w: 750 + (50-0)
+    expect(win.position.width).toBe(800)  // w 锚右边: 50+750-0
+    expect(win.position.height).toBe(668) // s 上限: 768-100
     up()
   })
 

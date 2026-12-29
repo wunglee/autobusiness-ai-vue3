@@ -233,7 +233,8 @@ const { searchKeyword } = useListFilter()
 // 分类相关
 const selectedCategory = ref('')
 const agentCategories = computed(() => {
-  const categories = new Set(props.globalAgents.map(agent => agent.category))
+  // 种子 agent 可能缺 category 字段,过滤掉 undefined(否则 ElOption value 告警)
+  const categories = new Set(props.globalAgents.map(agent => agent.category).filter(Boolean))
   return Array.from(categories)
 })
 

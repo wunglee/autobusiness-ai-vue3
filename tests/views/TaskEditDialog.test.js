@@ -168,6 +168,17 @@ describe('TaskEditDialog 表单操作', () => {
     expect(wrapper.find('input[placeholder="请输入任务标题"]').element.value).toBe('实现登录')
   })
 
+  test('重置:自定义属性也还原(独立拷贝,不共享引用)', async () => {
+    const wrapper = await mountDialog()
+    const remarkInput = wrapper.find('input[placeholder="请输入备注"]')
+    await remarkInput.setValue('改过的备注')
+    await wrapper.findAll('.dialog-footer button')[1].trigger('click')
+    await flushAsync()
+
+    // 浅拷贝共享引用时,重置后仍是脏值 '改过的备注'
+    expect(remarkInput.element.value).toBe('旧备注')
+  })
+
   test('任务标题配置为必填规则', async () => {
     // 注:jsdom 下 ElForm 运行时校验不可复现(async-validator 挂起,见 TaskCreateDialog.test.js),
     // 这里断言必填规则生效(星号标记)
@@ -178,7 +189,7 @@ describe('TaskEditDialog 表单操作', () => {
     expect(requiredLabels).toContain('工时') // 自定义属性 required 规则
   })
 
-  test('合法修改后确认:emit confirm,弹窗关闭(成功提示由父组件落库后发)', async () => {
+  test('合法修改后确认:emit confirm,弹窗不自行关闭(父组件落库成功才关)', async () => {
     const wrapper = await mountDialog()
     await wrapper.find('input[placeholder="请输入任务标题"]').setValue('实现登录(重构)')
     await wrapper.findAll('.dialog-footer button').at(-1).trigger('click')
@@ -188,7 +199,8 @@ describe('TaskEditDialog 表单操作', () => {
     expect(confirmed).toBeTruthy()
     expect(confirmed[0][0].title).toBe('实现登录(重构)')
     expect(confirmed[0][0].id).toBe('task-1')
-    expect(wrapper.emitted('update:modelValue').at(-1)).toEqual([false])
+    // 关闭权归父组件:弹窗不再自己 emit update:modelValue=false(失败时表单不丢)
+    expect(wrapper.emitted('update:modelValue') ?? []).not.toContainEqual([false])
   })
 
   test('props.modelValue 关闭再打开时重新初始化表单', async () => {

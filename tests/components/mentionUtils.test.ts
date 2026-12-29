@@ -26,6 +26,8 @@ describe('findMentionQuery @提及检测', () => {
   test('@ 后含空格或换行 → 提及已结束', () => {
     expect(findMentionQuery('@你好 世界', 6)).toBeNull()
     expect(findMentionQuery('@你好\n世界', 6)).toBeNull()
+    // 制表符同样是终止符
+    expect(findMentionQuery('@ab\tcd', 6)).toBeNull()
   })
 
   test('没有 @ → null;光标在 @ 前 → null', () => {
@@ -35,6 +37,13 @@ describe('findMentionQuery @提及检测', () => {
 
   test('取最后一个 @(支持多次输入)', () => {
     expect(findMentionQuery('@ab @cd', 7)).toEqual({ keyword: 'cd', atIndex: 4 })
+  })
+
+  test('@ 前紧邻单词字符 → 非提及(邮箱场景)', () => {
+    expect(findMentionQuery('a@b.com', 7)).toBeNull()
+    expect(findMentionQuery('user@example.com', 16)).toBeNull()
+    // @ 前是空格 → 正常提及
+    expect(findMentionQuery('hi @a', 5)).toEqual({ keyword: 'a', atIndex: 3 })
   })
 })
 
@@ -74,6 +83,11 @@ describe('createMentionButton / insertMention', () => {
     // 文本节点的前后被保留(空格叠加与原实现一致)
     expect(input.textContent).toContain('请')
     expect(input.textContent).toContain('看看')
+
+    // 光标落在按钮后的空格文本节点 offset=1(jsdom 支持 anchorNode/anchorOffset)
+    const selection = window.getSelection()
+    expect(selection!.anchorNode).toBe(buttons[1].nextSibling)
+    expect(selection!.anchorOffset).toBe(1)
   })
 
   test('insertMention 处理结尾无后文的情况', () => {

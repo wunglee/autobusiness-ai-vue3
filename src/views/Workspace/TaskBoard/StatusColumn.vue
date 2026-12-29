@@ -35,15 +35,6 @@
             @drag-end="handleDragEnd"
         />
       </div>
-
-      <!-- 拖拽占位符 -->
-      <div
-          v-show="isDragOver && tasks.length === 0"
-          class="drop-placeholder"
-      >
-        <el-icon><Document /></el-icon>
-        <span>拖拽任务到此处</span>
-      </div>
     </div>
 
     <!-- 快速添加任务 -->
@@ -80,7 +71,7 @@
 <script setup>
 import { ref, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Plus, Document } from '@element-plus/icons-vue'
+import { Plus } from '@element-plus/icons-vue'
 import TaskCard from './TaskCard.vue'
 import { useTaskDrag } from './useTaskDrag'
 
@@ -104,7 +95,6 @@ const props = defineProps({
 const emit = defineEmits(['task-click', 'task-drop', 'add-task'])
 
 // 响应式数据
-const isDragOver = ref(false)
 const showQuickAdd = ref(false)
 const quickAddTitle = ref('')
 const quickAddInput = ref(null)
@@ -121,20 +111,27 @@ const handleDragStart = (task) => {
 }
 
 const handleDragEnd = () => {
-  isDragOver.value = false
   endDrag()
 }
 
 const handleDrop = (event) => {
   event.preventDefault()
-  isDragOver.value = false
 
   if (!dragData.value) return
 
   const { task, sourceStatus } = dragData.value
 
+  // 跨类型组禁止放置(同 key 状态在不同类型下含义不同,放置只会换来事后警告)
+  if (props.taskType && String(task.typeId) !== String(props.taskType.id)) {
+    endDrag()
+    return
+  }
+
   // 如果状态没有变化，不做处理
-  if (sourceStatus === props.status.key) return
+  if (sourceStatus === props.status.key) {
+    endDrag()
+    return
+  }
 
   // 触发状态变更(只发 task-drop;status-change 由上层从 task-drop 派生,避免一次 drop 双重处理)
   emit('task-drop', task, props.status.key)
@@ -257,26 +254,6 @@ const handleQuickAddBlur = () => {
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-
-.drop-placeholder {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 40px 20px;
-  border: 2px dashed #409eff;
-  border-radius: 6px;
-  background: rgba(64, 158, 255, 0.05);
-  color: #409eff;
-  font-size: 14px;
-  text-align: center;
-  margin: 20px 0;
-}
-
-.drop-placeholder .el-icon {
-  font-size: 24px;
-  margin-bottom: 8px;
 }
 
 .quick-add {

@@ -93,6 +93,22 @@ describe('localDriver 容错分支', () => {
     expect(localStorage.getItem('wakeai:v1:llms')).toBeNull() // 坏键已删
   })
 
+  test('播种期配额超限:抛 STORAGE_FULL(与写入期同语义,不漏原始异常)', async () => {
+    // 不置 seeded flag → ensureSeeded 是首次写路径;此前该路径漏出原始 QuotaExceededError
+    const spy = vi.spyOn(Object.getPrototypeOf(localStorage), 'setItem')
+      .mockImplementation(() => { throw new Error('QuotaExceededError') })
+    try {
+      const promise = localDriver.getCollection(COLLECTIONS.LLMS)
+      const assertion = expect(promise).rejects.toThrow('STORAGE_FULL')
+      await vi.advanceTimersByTimeAsync(200)
+      await assertion
+      // flag 未置:下次访问会重试播种(不死锁在半播种状态)
+      expect(localStorage.getItem('wakeai:v1:seeded')).toBeNull()
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
   test('写入配额超限:抛 STORAGE_FULL 语义化错误', async () => {
     localStorage.setItem('wakeai:v1:seeded', '1') // 跳过 ensureSeeded(它也在写)
     // jsdom 的 Storage 是 IDL 对象,实例影子属性不生效,改原型方法注入失败

@@ -69,6 +69,18 @@ describe('DataSourcePage 新建与保存', () => {
     expect(items[3].classes()).toContain('active')
   })
 
+  test('已有未保存草稿时不重复创建(聚焦旧草稿)', async () => {
+    const wrapper = await mountPage()
+    const newBtn = wrapper.findAll('.panel-header button')[0]
+    await newBtn.trigger('click')
+    await newBtn.trigger('click') // 连点两次
+    await flushAsync()
+
+    // 只有一个 __draft__,不产生重复 key
+    expect(wrapper.findAll('.ds-item')).toHaveLength(4)
+    expect(ElMessage.info).toHaveBeenCalledWith('已存在未保存的新建草稿')
+  })
+
   test('草稿未命名时保存被拒绝并告警', async () => {
     const wrapper = await mountPage()
     await wrapper.findAll('.panel-header button')[0].trigger('click')
@@ -77,6 +89,25 @@ describe('DataSourcePage 新建与保存', () => {
     const saveBtn = wrapper.findAll('.header-actions button').at(-1)
     await saveBtn.trigger('click')
     expect(ElMessage.warning).toHaveBeenCalledWith('请为新建数据源输入名称')
+  })
+
+  test('保存失败时按钮 loading 复位且报错', async () => {
+    const { datasourceApi } = await import('@/api')
+    const spy = vi.spyOn(datasourceApi, 'create').mockRejectedValueOnce(new Error('STORAGE_FULL'))
+    const wrapper = await mountPage()
+    await wrapper.findAll('.panel-header button')[0].trigger('click')
+
+    const inputs = wrapper.findAll('.ds-form input')
+    await inputs[0].setValue('测试库')
+    await wrapper.find('input[placeholder*="主机地址"]').setValue('db.local')
+    await wrapper.find('input[placeholder*="用户名"]').setValue('root')
+    const saveBtn = wrapper.findAll('.header-actions button').at(-1)
+    await saveBtn.trigger('click')
+    await flushAsync()
+
+    expect(ElMessage.error).toHaveBeenCalledWith('保存失败，请重试')
+    expect(saveBtn.classes()).not.toContain('is-loading') // finally 复位
+    spy.mockRestore()
   })
 
   test('填写完整后保存,草稿落库', async () => {

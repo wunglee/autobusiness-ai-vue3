@@ -100,6 +100,13 @@ describe('createCrud 通用集合操作', () => {
     expect(list.at(-1).name).toBe('事务新增')
   })
 
+  test('transact:回调返回非数组时抛 TRANSACT_NOT_ARRAY(防把对象当集合清空)', async () => {
+    await expect(transact('llms', () => ({ not: 'an-array' })))
+      .rejects.toThrow('TRANSACT_NOT_ARRAY')
+    // 集合未被污染
+    expect(await crud.list()).toHaveLength(3)
+  })
+
   test('写失败传播给调用方,且队列不被毒死(下一次写仍成功)', async () => {
     const spy = vi.spyOn(storage.driver, 'saveCollection')
     spy.mockRejectedValueOnce(new Error('STORAGE_FULL'))

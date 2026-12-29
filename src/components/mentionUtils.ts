@@ -19,9 +19,13 @@ export function findMentionQuery(text: string, cursorPos: number): MentionQuery 
   const textBeforeCursor = text.substring(0, cursorPos)
   const atIndex = textBeforeCursor.lastIndexOf('@')
   if (atIndex === -1 || cursorPos <= atIndex) return null
+
+  // @ 前面紧邻单词字符 → 不是提及(如邮箱 a@b.com)
+  if (atIndex > 0 && /[\w.]/.test(text[atIndex - 1])) return null
+
   const afterAt = text.substring(atIndex + 1, cursorPos)
-  // @ 后出现空格或换行视为提及输入已结束
-  if (afterAt.includes(' ') || afterAt.includes('\n')) return null
+  // @ 后出现空白类字符(空格/换行/制表符)视为提及输入已结束
+  if (/\s/.test(afterAt)) return null
   return { keyword: afterAt, atIndex }
 }
 

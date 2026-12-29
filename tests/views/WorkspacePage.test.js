@@ -114,6 +114,21 @@ describe('WorkspacePage 文件管理交互', () => {
     expect(fm.find('.empty-editor').exists()).toBe(true)
   })
 
+  test('树中删除文件时已打开的标签页联动关闭', async () => {
+    const wrapper = await mountPage()
+    const fm = wrapper.findComponent(FileManager)
+    await fm.findAll('.node-label').find(n => n.text() === 'README.md').trigger('click')
+    expect(fm.findAll('.editor-tab')).toHaveLength(1)
+
+    // 从树中删除 README.md 所在的 Documents 文件夹(watch props.files 联动)
+    const dropdown = fm.findAllComponents({ name: 'ElDropdown' })[0]
+    await dropdown.vm.$emit('command', 'delete')
+    await flushAsync()
+
+    expect(fm.findAll('.editor-tab')).toHaveLength(0)
+    expect(fm.find('.empty-editor').exists()).toBe(true)
+  })
+
   test('新增文件夹:输入名称后落库并刷新树', async () => {
     const wrapper = await mountPage()
     const fm = wrapper.findComponent(FileManager)
@@ -140,6 +155,18 @@ describe('WorkspacePage 文件管理交互', () => {
     expect(ElMessage.success).toHaveBeenCalledWith('文件创建成功')
     const ws = storage.__peek('workspaces').find(w => w.id === 1)
     expect(ws.files.some(f => f.name === '新名称' && f.type === 'file')).toBe(true)
+  })
+
+  test('新建文件:纯空格名称不创建', async () => {
+    ElMessageBox.prompt.mockResolvedValueOnce({ value: '   ', action: 'confirm' })
+    const wrapper = await mountPage()
+    const fm = wrapper.findComponent(FileManager)
+    await fm.findAll('.tree-footer button').find(b => b.text() === '新建文件').trigger('click')
+    await flushAsync()
+
+    expect(ElMessage.success).not.toHaveBeenCalledWith('文件创建成功')
+    const ws = storage.__peek('workspaces').find(w => w.id === 1)
+    expect(ws.files.every(f => f.name !== '')).toBe(true)
   })
 
   test('重命名节点:确认后更新名称', async () => {

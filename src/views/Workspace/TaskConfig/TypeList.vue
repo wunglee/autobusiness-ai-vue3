@@ -126,7 +126,8 @@ const filteredTypes = computed(() => {
   const keyword = searchKeyword.value.toLowerCase()
   return props.types.filter(type =>
       type.name.toLowerCase().includes(keyword) ||
-      type.description.toLowerCase().includes(keyword)
+      // description 可为 null(旧数据/导入数据),直调 toLowerCase 会崩
+      (type.description || '').toLowerCase().includes(keyword)
   )
 })
 

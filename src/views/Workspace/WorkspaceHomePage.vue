@@ -355,7 +355,11 @@ async function saveWorkspace(formData) {
     if (editingWorkspace.value) {
       await workspaceApi.update(editingWorkspace.value.id, {
         name: formData.name,
-        description: formData.description
+        description: formData.description,
+        // 弹窗里的选择也要持久化(与 WorkspacePage 对齐,不能存一半丢一半)
+        selectedFileSets: formData.selectedFileSets,
+        selectedDatasources: formData.selectedDatasources,
+        selectedAgents: formData.selectedAgents
       })
       ElMessage.success('工作空间已更新')
     } else {

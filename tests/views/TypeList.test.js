@@ -55,6 +55,15 @@ describe('TypeList 搜索过滤', () => {
     expect(wrapper.findAll('.type-item')).toHaveLength(1)
   })
 
+  test('description 为 null 的旧数据搜索不崩', async () => {
+    // 旧数据/导入数据 description 可为 null(此前 toLowerCase 直调即崩)
+    const types = TYPES().map(t => ({ ...t, description: null }))
+    const wrapper = mountList(types)
+    await wrapper.find('input[placeholder="搜索类型..."]').setValue('开发')
+
+    expect(wrapper.findAll('.type-item')).toHaveLength(1)
+  })
+
   test('按描述过滤', async () => {
     const wrapper = mountList()
     await wrapper.find('input[placeholder="搜索类型..."]').setValue('写代码')

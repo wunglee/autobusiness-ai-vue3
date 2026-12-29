@@ -144,10 +144,20 @@ const filteredTasks = computed(() => {
   if (!searchKeyword.value.trim()) return props.tasks
 
   const keyword = searchKeyword.value.toLowerCase()
-  return props.tasks.filter(task =>
-      task.title.toLowerCase().includes(keyword) ||
-      task.description?.toLowerCase().includes(keyword)
-  )
+  // 命中节点 + 其全部祖先:子任务命中而父任务不命中时,命中项不能消失
+  const hits = new Set()
+  const byId = new Map(props.tasks.map(t => [String(t.id), t]))
+  for (const task of props.tasks) {
+    const matched = task.title.toLowerCase().includes(keyword) ||
+        task.description?.toLowerCase().includes(keyword)
+    if (!matched) continue
+    let cur = task
+    while (cur) {
+      hits.add(String(cur.id))
+      cur = byId.get(String(cur.parentId))
+    }
+  }
+  return props.tasks.filter(t => hits.has(String(t.id)))
 })
 
 const rootTasks = computed(() => {

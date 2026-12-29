@@ -114,6 +114,16 @@ describe('TaskDetail 属性编辑', () => {
     expect(wrapper.emitted('update').at(-1)[0].attributes.env).toBe('prod')
   })
 
+  test('编辑属性未失焦时不污染 props 的 attributes(独立拷贝)', async () => {
+    const task = TASK()
+    const wrapper = mountDetail({ task })
+    const attrInput = wrapper.find('.custom-attrs-grid input')
+    await attrInput.setValue('staging')
+    // 不 blur:emit 未发出,props 也不能被浅拷贝穿透
+    expect(task.attributes.env).toBe('dev')
+    expect(wrapper.emitted('update')).toBeUndefined()
+  })
+
   test('预算下调时剩余预算自动收敛到新预算', async () => {
     const wrapper = mountDetail()
     const budgetInput = wrapper.findAllComponents(ElInputNumber)[1]

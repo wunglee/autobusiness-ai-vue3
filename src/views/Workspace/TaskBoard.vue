@@ -312,6 +312,7 @@ const handleTaskCreated = async (newTask) => {
     selectedTaskId.value = created.id
 
     ElMessage.success('任务创建成功')
+    showCreateDialog.value = false // 成功才关弹窗(失败时表单不丢)
   } catch (e) {
     ElMessage.error('创建失败，请重试')
   }

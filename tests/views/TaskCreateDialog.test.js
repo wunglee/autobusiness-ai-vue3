@@ -98,14 +98,16 @@ describe('TaskCreateDialog 打开与选项', () => {
 describe('TaskCreateDialog isTypeAllowed 分支', () => {
   test('父任务类型限制了 allowedChildTypes 时,范围外的类型被禁用', async () => {
     const taskTypes = await taskTypeApi.list()
-    // 种子任务 1 是「需求任务」,allowedChildTypes=['2','3']
+    // 种子任务 1 是「需求任务」,allowedChildTypes=['1','2','3'] —— 范围外的"幽灵类型"被禁用
+    taskTypes.push({ id: '9', name: '幽灵类型', icon: '👻', statuses: [], transitions: [], allowedChildTypes: [] })
     const parentTask = storage.__peek('tasks').find(t => t.id === '1')
     const wrapper = mountDialog({ taskTypes, parentTask })
     await openDialog(wrapper)
 
-    expect(findOption(wrapper, '需求任务').props('disabled')).toBe(true)
+    expect(findOption(wrapper, '需求任务').props('disabled')).toBe(false)
     expect(findOption(wrapper, '设计任务').props('disabled')).toBe(false)
     expect(findOption(wrapper, '开发任务').props('disabled')).toBe(false)
+    expect(findOption(wrapper, '幽灵类型').props('disabled')).toBe(true)
   })
 
   test('父任务类型的 allowedChildTypes 为空时不限制子类型', async () => {

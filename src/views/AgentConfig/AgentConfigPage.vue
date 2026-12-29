@@ -184,7 +184,12 @@ async function handleDeleteAgent(agent) {
 }
 
 async function handleSave(data) {
-  if (selectedAgent.value && data) {
+  // MCP 标签页下 descPanel 已卸载,data 为 null —— 绑定实时生效,不报假成功
+  if (!data) {
+    ElMessage.info('MCP 绑定已实时保存')
+    return
+  }
+  if (selectedAgent.value) {
     await agentApi.update(selectedAgent.value.id, { name: data.name, message: data.message })
     await loadData()
     selectedAgent.value = agents.value.find(a => a.id === selectedAgent.value.id) || null

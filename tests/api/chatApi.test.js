@@ -62,4 +62,10 @@ describe('chatApi.generateReplies(顺序生成,无需 fake timers)', () => {
     expect(replies[0].content).toContain('请使用 @ 提及')
     expect(await chatApi.listMessages(1)).toHaveLength(2) // 欢迎消息 + 提示
   })
+
+  test('listMessages 兼容字符串 workspaceId(路由参数形态)', async () => {
+    // 双向 String() 转换的防御行:此前数字 id 用例覆盖不到
+    expect(await chatApi.listMessages('1')).toHaveLength(1)
+    expect(await chatApi.listMessages('2')).toHaveLength(1)
+  })
 })

@@ -115,6 +115,18 @@ describe('TaskKanban 拖拽换状态', () => {
     expect(dragData.value).toBeNull()
   })
 
+  test('跨类型组拖放被拦截(不发 task-drop)', async () => {
+    const wrapper = mountKanban()
+    // tt1 的任务拖到 tt2(测试任务)的列
+    useTaskDrag().startDrag(TASKS()[0], 'todo')
+    const tt2Column = wrapper.findAllComponents(StatusColumn)[2] // 第三列属于 tt2 组
+    expect(tt2Column.props('taskType').id).toBe('tt2')
+    await tt2Column.trigger('drop')
+    await flushAsync()
+
+    expect(wrapper.emitted('status-change')).toBeUndefined()
+  })
+
   test('拖回本列不产生事件', async () => {
     const wrapper = mountKanban()
     useTaskDrag().startDrag(TASKS()[0], 'todo')

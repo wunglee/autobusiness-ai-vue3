@@ -65,9 +65,7 @@ describe('MCPConfigPanel 加载与展示', () => {
 })
 
 describe('MCPConfigPanel 穿梭绑定', () => {
-  // 注意:组件移动后 loadData 仍按旧 props.agent 过滤(列表 DOM 不变),
-  // 绑定结果以落库为准,重新挂载后左右分布才刷新
-  test('勾选左侧服务后添加,绑定结果落库', async () => {
+  test('勾选左侧服务后添加,绑定落库且当前组件左右列原地刷新', async () => {
     const wrapper = await mountPanel()
     await leftRows(wrapper)[0].find('input[type=checkbox]').setValue(true)
     await wrapper.findAll('.transfer-btn')[0].trigger('click')
@@ -75,14 +73,12 @@ describe('MCPConfigPanel 穿梭绑定', () => {
 
     expect(ElMessage.success).toHaveBeenCalledWith('已添加 1 个工具')
     expect(boundIds()).toEqual([5, 6, 1])
-    wrapper.unmount()
-
-    const remounted = await mountPanel()
-    expect(leftRows(remounted)).toHaveLength(3)
-    expect(rightRows(remounted)).toHaveLength(3)
+    // 实现每次 loadData 重读 agentApi.get 新鲜数据:无需重挂载,DOM 立即更新
+    expect(leftRows(wrapper)).toHaveLength(3)
+    expect(rightRows(wrapper)).toHaveLength(3)
   })
 
-  test('勾选右侧服务后移除,解绑结果落库', async () => {
+  test('勾选右侧服务后移除,解绑落库且原地刷新', async () => {
     const wrapper = await mountPanel()
     await rightRows(wrapper)[0].find('input[type=checkbox]').setValue(true)
     await wrapper.findAll('.transfer-btn')[1].trigger('click')
@@ -90,11 +86,8 @@ describe('MCPConfigPanel 穿梭绑定', () => {
 
     expect(ElMessage.success).toHaveBeenCalledWith('已移除 1 个工具')
     expect(boundIds()).toEqual([6])
-    wrapper.unmount()
-
-    const remounted = await mountPanel()
-    expect(rightRows(remounted)).toHaveLength(1)
-    expect(rightRows(remounted)[0].text()).toContain('DatabaseConnector')
+    expect(rightRows(wrapper)).toHaveLength(1)
+    expect(rightRows(wrapper)[0].text()).toContain('DatabaseConnector')
   })
 
   test('表头全选后一次性添加全部未绑定服务', async () => {

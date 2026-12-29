@@ -17,10 +17,9 @@ const BASE = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BA
 async function request(path, options = {}) {
   let res
   try {
-    res = await fetch(`${BASE}${path}`, {
-      headers: { 'Content-Type': 'application/json' },
-      ...options
-    })
+    // GET 不带 Content-Type:跨域时该头会把 GET 变成非简单请求触发 CORS 预检
+    const headers = options.body ? { 'Content-Type': 'application/json' } : {}
+    res = await fetch(`${BASE}${path}`, { headers, ...options })
   } catch (e) {
     // 网络层失败(断网/DNS/服务挂):与 localDriver 的 STORAGE_FULL 同语义
     throw new Error('NETWORK_ERROR', { cause: e })
@@ -36,7 +35,8 @@ async function request(path, options = {}) {
 
 export const httpDriver = {
   async getCollection(collection) {
-    return request(`/${collection}`)
+    // 空集合的后端可能返回 204/空体:契约是 Promise<Array>,null 归一为 []
+    return (await request(`/${collection}`)) ?? []
   },
 
   async saveCollection(collection, items) {

@@ -488,7 +488,9 @@ const addTriggerInstance = () => {
 
 const editTriggerInstance = (index) => {
   editingInstanceIndex.value = index
-  instanceForm.value = { ...localTransition.value.triggerInstances[index] }
+  // 必须深拷贝:浅拷贝的 conditions/selectedTriggers 数组与原实例共享引用,
+  // 对话框里的增删会直接污染原实例——「取消」按钮将名存实亡
+  instanceForm.value = JSON.parse(JSON.stringify(localTransition.value.triggerInstances[index]))
   // 确保条件数组存在
   if (!instanceForm.value.conditions) {
     instanceForm.value.conditions = []

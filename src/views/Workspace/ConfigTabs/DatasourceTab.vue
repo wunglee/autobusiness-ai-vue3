@@ -27,8 +27,9 @@
           <el-table-column prop="type" label="类型" width="100" />
           <el-table-column prop="status" label="状态" width="80">
             <template #default="{ row }">
-              <el-tag :type="row.status === 'connected' ? 'success' : 'danger'" size="small">
-                {{ row.status === 'connected' ? '已测试' : '未测试' }}
+              <!-- 数据层枚举是 tested/untested/failed,与 DataSourcePage 文案对齐 -->
+              <el-tag :type="row.status === 'tested' ? 'success' : 'danger'" size="small">
+                {{ row.status === 'tested' ? '已测试' : '未测试' }}
               </el-tag>
             </template>
           </el-table-column>
@@ -73,8 +74,8 @@
           <el-table-column prop="type" label="类型" width="100" />
           <el-table-column prop="status" label="状态" width="80">
             <template #default="{ row }">
-              <el-tag :type="row.status === 'connected' ? 'success' : 'danger'" size="small">
-                {{ row.status === 'connected' ? '已测试' : '未测试' }}
+              <el-tag :type="row.status === 'tested' ? 'success' : 'danger'" size="small">
+                {{ row.status === 'tested' ? '已测试' : '未测试' }}
               </el-tag>
             </template>
           </el-table-column>
@@ -85,7 +86,7 @@
 </template>
 
 <script setup>
-import { ref, toRef } from 'vue'
+import { ref, toRef, computed } from 'vue'
 import { ArrowRight, ArrowLeft, Search } from '@element-plus/icons-vue'
 import { useListFilter } from '@/components/useListFilter'
 
@@ -106,11 +107,12 @@ const emit = defineEmits(['update:form'])
 const { searchKeyword, createFilteredList } = useListFilter()
 
 // 创建过滤后的全局数据源列表
-// 用 toRef 保持对 props 的响应:父组件异步加载完成后左表才会刷新
-// (此前 ref(props.globalDatasources) 快照了初始空数组,左表永远为空)
+// toRef 保持对 props 的响应;第二参也必须是响应式引用——
+// 父组件 updateForm 整体替换 selectedDatasources 数组,
+// 传裸数组(setup 时的快照)会让"已选排除"永远失效(左表加了还显示)
 const filteredGlobalDatasources = createFilteredList(
     toRef(props, 'globalDatasources'),
-    props.form.selectedDatasources,
+    computed(() => props.form.selectedDatasources),
     ['name', 'type']
 )
 

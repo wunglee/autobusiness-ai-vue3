@@ -57,4 +57,18 @@ describe('useListFilter', () => {
     resetSearch()
     expect(searchKeyword.value).toBe('')
   })
+
+  test('假值字段可搜索(0/false 不被短路,空值才短路)', () => {
+    const { searchKeyword, createSearchFilteredList } = useListFilter()
+    const source = ref([
+      { id: 1, name: 'A', stock: 0, active: false },
+      { id: 2, name: 'B', stock: 5, active: true }
+    ])
+    const list = createSearchFilteredList(source, ['stock', 'active'])
+
+    searchKeyword.value = '0'
+    expect(list.value.map(i => i.id)).toEqual([1]) // stock=0 应能搜到
+    searchKeyword.value = 'false'
+    expect(list.value.map(i => i.id)).toEqual([1]) // active=false 应能搜到
+  })
 })

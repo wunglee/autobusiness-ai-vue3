@@ -103,6 +103,18 @@ describe('AgentTeamChat 发送消息', () => {
     expect(storage.__peek('chatMessages')).toHaveLength(4)
   })
 
+  test('连按两次回车只落库一条(in-flight 守卫)', async () => {
+    const wrapper = await mountChat()
+    const input = await typeText(wrapper, '只发一次')
+    // 不等 resolve 连续两次 Enter
+    await input.trigger('keydown', { key: 'Enter' })
+    await input.trigger('keydown', { key: 'Enter' })
+    await flushAsync()
+
+    const saved = storage.__peek('chatMessages')
+    expect(saved.filter(m => m.role === 'user')).toHaveLength(1)
+  })
+
   test('空内容回车不发送(提取逻辑守卫分支)', async () => {
     const wrapper = await mountChat()
     const input = wrapper.find('[contenteditable]')
@@ -111,6 +123,38 @@ describe('AgentTeamChat 发送消息', () => {
 
     expect(wrapper.find('.user-message').exists()).toBe(false)
     expect(storage.__peek('chatMessages')).toHaveLength(2)
+  })
+
+  test('发送失败时输入保留且报错(chatApi 拒绝)', async () => {
+    const { chatApi } = await import('@/api')
+    const spy = vi.spyOn(chatApi, 'sendMessage').mockRejectedValueOnce(new Error('STORAGE_FULL'))
+    const wrapper = await mountChat()
+    const input = await typeText(wrapper, '别弄丢我的输入')
+    await sendButton(wrapper).trigger('click')
+    await flushAsync()
+
+    expect(ElMessage.error).toHaveBeenCalledWith('发送失败，请重试')
+    expect(input.element.textContent).toBe('别弄丢我的输入') // 输入保留
+    expect(storage.__peek('chatMessages').filter(m => m.role === 'user')).toHaveLength(0)
+    spy.mockRestore()
+  })
+
+  test('光标不在文本节点内时 @ 菜单不开启', async () => {
+    const wrapper = await mountChat()
+    // focusNode 不是文本节点(如在按钮元素上):handleInput 必须忽略
+    window.getSelection = () => ({
+      focusNode: document.createElement('span'),
+      focusOffset: 0,
+      getRangeAt: () => ({ getBoundingClientRect: () => ({ left: 0, bottom: 0 }) }),
+      removeAllRanges: () => {},
+      addRange: () => {}
+    })
+    const input = wrapper.find('[contenteditable]')
+    input.element.textContent = '请 @编'
+    await input.trigger('input')
+    await flushAsync()
+
+    expect(wrapper.find('.mention-menu').exists()).toBe(false)
   })
 
   test('携带 @ 提及发送后被提及智能体回复', async () => {
@@ -306,6 +350,19 @@ describe('AgentTeamChat @提及流程', () => {
     const wrapper = await mountChat()
     await typeMention(wrapper, '@ 你好')
     expect(wrapper.find('.mention-menu').exists()).toBe(false)
+  })
+
+  test('菜单打开时按 Enter 选中首个候选(而不是发出半截 @)', async () => {
+    const wrapper = await mountChat()
+    const input = await typeMention(wrapper, '请 @编')
+    expect(wrapper.find('.mention-menu').exists()).toBe(true)
+
+    await input.trigger('keydown', { key: 'Enter' })
+    await flushAsync()
+
+    // 半截 @ 没有被发出:输入框里是插入的提及按钮,存储无新消息
+    expect(wrapper.find('.agent-mention-button').exists()).toBe(true)
+    expect(storage.__peek('chatMessages').filter(m => m.role === 'user')).toHaveLength(0)
   })
 
   test('Escape 关闭菜单;失焦 200ms 后关闭', async () => {

@@ -26,6 +26,9 @@ export const transact = (collection, fn) =>
     const items = await driver.getCollection(collection)
     const next = await fn(items)
     if (next === null || next === undefined) return null
+    if (!Array.isArray(next)) {
+      throw new Error('TRANSACT_NOT_ARRAY')
+    }
     await driver.saveCollection(collection, next)
     return next
   })

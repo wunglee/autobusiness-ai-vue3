@@ -154,7 +154,7 @@ export function createSeedData() {
           { id: 't3', name: '提交评审', fromStatus: 'designing', toStatus: 'reviewing', conditions: [], actions: [] },
           { id: 't4', name: '评审通过', fromStatus: 'reviewing', toStatus: 'completed', conditions: [], actions: [{ type: 'setAttribute', params: { field: 'progress', value: 100 } }] }
         ],
-        allowedChildTypes: ['2', '3'],
+        allowedChildTypes: ['1', '2', '3'],
         createdAt: '2024-01-01T00:00:00.000Z',
         updatedAt: '2024-01-01T00:00:00.000Z'
       },
@@ -322,7 +322,8 @@ export function createSeedData() {
           { key: 'checkTime', value: '08:00', type: 'text' }
         ],
         conditions: [
-          { attribute: 'due_date', operator: '小于', value: 'today+3days' }
+          // attribute 必须存在于任务类型的 attributes 中(此前悬空引用 due_date)
+          { attribute: 'progress', operator: '小于', value: '80' }
         ]
       }
     ],

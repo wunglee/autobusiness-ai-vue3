@@ -21,9 +21,9 @@ const TASK_TYPES = [
 ]
 
 const TASKS = () => [
-  { id: 'p1', title: '父任务', description: '父描述', status: 'doing', typeId: 'tt1', parentId: null, hasChildren: true, progress: 30, createdAt: 2 },
-  { id: 'c1', title: '子任务甲', description: '', status: 'todo', typeId: 'tt1', parentId: 'p1', hasChildren: false, progress: 0, createdAt: 3 },
-  { id: 'p2', title: '独立任务', description: '独立描述', status: 'todo', typeId: 'tt1', parentId: null, hasChildren: false, progress: 0, createdAt: 1 }
+  { id: 'p1', title: '父任务', description: '父描述', status: 'doing', typeId: 'tt1', parentId: null, hasChildren: true, progress: 30, createdAt: '2024-01-02T00:00:00.000Z' },
+  { id: 'c1', title: '子任务甲', description: '', status: 'todo', typeId: 'tt1', parentId: 'p1', hasChildren: false, progress: 0, createdAt: '2024-01-03T00:00:00.000Z' },
+  { id: 'p2', title: '独立任务', description: '独立描述', status: 'todo', typeId: 'tt1', parentId: null, hasChildren: false, progress: 0, createdAt: '2024-01-01T00:00:00.000Z' }
 ]
 
 const mountList = (tasks = TASKS(), props = {}) =>
@@ -64,6 +64,15 @@ describe('TaskList 搜索', () => {
     await wrapper.find('input[placeholder="搜索任务..."]').setValue('独立')
     const titles = wrapper.findAll('.task-title').map(t => t.text())
     expect(titles).toEqual(['独立任务'])
+  })
+
+  test('子任务命中而父任务不命中时,命中项连带祖先链显示(不消失)', async () => {
+    // 回归:此前命中节点因 !parentId 过滤从根列表消失,搜索结果为空
+    const wrapper = mountList()
+    await wrapper.find('input[placeholder="搜索任务..."]').setValue('子任务甲')
+
+    const titles = wrapper.findAll('.task-title').map(t => t.text())
+    expect(titles).toEqual(['父任务', '子任务甲'])
   })
 
   test('按描述过滤:整棵树一致过滤(子任务来自注入的过滤后列表)', async () => {

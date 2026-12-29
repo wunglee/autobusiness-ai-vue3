@@ -25,12 +25,20 @@ export const taskApi = {
     const now = new Date().toISOString()
     let created = null
 
-    await transact(COLLECTIONS.TASKS, (all) => {
+    await transact(COLLECTIONS.TASKS, async (all) => {
       // id 与 crud.genId 同语义:数字 max+1 的字符串
       const numericIds = all.map(t => Number(t.id)).filter(n => Number.isFinite(n))
       const id = String(numericIds.length > 0 ? Math.max(...numericIds) + 1 : 1)
 
-      const task = { ...data, id, level: 0, path: id, hasChildren: false, createdAt: now, updatedAt: now }
+      // 初始状态:类型定义里的 initial 状态——
+      // 不写 status 的任务在带 transitions 的类型下会被 changeStatus 永久锁死
+      let status = data.status
+      if (status === undefined && data.typeId) {
+        const type = await taskTypes.get(data.typeId)
+        status = type?.statuses?.find(s => s.type === 'initial')?.key
+      }
+
+      const task = { ...data, id, status, level: 0, path: id, hasChildren: false, createdAt: now, updatedAt: now }
       const next = all.slice()
 
       if (data.parentId) {

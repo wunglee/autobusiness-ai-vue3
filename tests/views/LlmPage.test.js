@@ -56,13 +56,25 @@ describe('LlmPage 加载与展示', () => {
 })
 
 describe('LlmPage 新建', () => {
-  test('点击新增后清空表单并显示空状态', async () => {
+  test('点击新增后显示空白表单(可创建),选中项清空', async () => {
     const wrapper = await mountPage()
     await wrapper.find('.llm-list-panel .panel-header button').trigger('click')
 
-    expect(wrapper.find('.llm-empty').exists()).toBe(true)
-    expect(wrapper.find('.llm-empty').text()).toContain('请选择或创建一个大模型配置')
+    // 新增进入 isCreating:表单可见,不再有"无处可填"的空态
+    expect(wrapper.find('.llm-form-container').exists()).toBe(true)
+    expect(wrapper.find('.llm-empty').exists()).toBe(false)
     expect(wrapper.findAll('.llm-item.active')).toHaveLength(0)
+    // 表单已清空
+    expect(wrapper.find('input[placeholder*="名称"]').element.value).toBe('')
+  })
+
+  test('temperature=0 不被默认值篡改(?? 而非 ||)', async () => {
+    // 0 是合法的确定性输出参数,不能被 || 回填成 0.7
+    const { llmApi } = await import('@/api')
+    await llmApi.update(1, { temperature: 0 })
+    const wrapper = await mountPage()
+    const tempInput = wrapper.find('.el-input-number input')
+    expect(Number(tempInput.element.value)).toBe(0) // el-input-number 渲染为 0.0
   })
 })
 

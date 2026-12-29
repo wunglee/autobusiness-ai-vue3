@@ -11,12 +11,15 @@ const { agentApi } = await import('@/api/agentApi.js')
 beforeEach(() => storage.__seed())
 
 describe('agentApi 智能体', () => {
-  test('create 补全默认值(agent- 前缀 id、空工具与绑定)', async () => {
+  test('create 补全默认值并真实落库', async () => {
     const agent = await agentApi.create({ name: '新助手', categoryId: 1 })
     expect(agent.id).toMatch(/^agent-/)
     expect(agent.tools).toEqual([])
     expect(agent.mcpServiceIds).toEqual([])
     expect(agent.description).toBe('')
+    // 必须回读验证持久化(此前只断言返回对象,删掉 saveCollection 也照绿)
+    const persisted = await agentApi.get(agent.id)
+    expect(persisted).toMatchObject({ name: '新助手', categoryId: 1 })
   })
 
   test('bindMcp 覆盖绑定服务 id 列表', async () => {
@@ -35,10 +38,11 @@ describe('agentApi 智能体', () => {
 
 describe('agentApi 分类', () => {
   test('createCategory / renameCategory', async () => {
+    const before = await agentApi.listCategories()
     const cat = await agentApi.createCategory('新分类')
-    expect(cat.id).toBe(6) // 种子 5 个分类
+    expect(cat.id).toBe(before.length + 1) // 不硬编码种子数量
     await agentApi.renameCategory(cat.id, '改名')
-    expect((await agentApi.listCategories()).find(c => c.id === 6).name).toBe('改名')
+    expect((await agentApi.listCategories()).find(c => c.id === cat.id).name).toBe('改名')
   })
 
   test('removeCategory 级联删除分类下全部智能体', async () => {

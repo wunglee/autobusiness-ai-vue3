@@ -250,7 +250,9 @@ const createFolder = async () => {
           inputErrorMessage: '文件夹名不能包含 \\ / : * ? " < > |'
         }
     )
-    emit('create-folder', folderName.trim())
+    const name = folderName.trim()
+    if (!name) return // 纯空格文件夹名不创建
+    emit('create-folder', name)
   } catch {
     // 用户取消
   }
@@ -269,7 +271,9 @@ const createFile = async () => {
           inputErrorMessage: '文件名不能包含 \\ / : * ? " < > |'
         }
     )
-    emit('create-file', fileName.trim())
+    const name = fileName.trim()
+    if (!name) return // 纯空格文件名不创建
+    emit('create-file', name)
   } catch {
     // 用户取消
   }

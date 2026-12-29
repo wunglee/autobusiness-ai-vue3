@@ -444,24 +444,14 @@ const handleConfirm = async () => {
     return
   }
 
-  try {
-    submitting.value = true
-
-    // 构造任务数据
-    const taskData = {
-      ...form.value,
-      parentId: props.parentTask?.id || null,
-      remainingBudget: form.value.budget
-    }
-
-    // 成功提示由父组件在真实落库后发出(避免假成功/双重提示)
-    emit('confirm', taskData)
-    visible.value = false
-  } catch (error) {
-    ElMessage.error('保存失败，请重试')
-  } finally {
-    submitting.value = false
+  // 构造任务数据;弹窗不自行关闭——父组件落库成功才关(失败时表单不丢)
+  const taskData = {
+    ...form.value,
+    parentId: props.parentTask?.id || null,
+    remainingBudget: form.value.budget
   }
+
+  emit('confirm', taskData)
 }
 
 const handleClose = () => {

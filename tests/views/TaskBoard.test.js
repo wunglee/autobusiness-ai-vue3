@@ -124,16 +124,31 @@ describe('TaskBoard 删除任务', () => {
     expect(wrapper.findAll('.task-row')).toHaveLength(2)
   })
 
-  test('删除当前选中任务时清空选中状态', async () => {
+  test('删除未选中的叶子任务:选中保持不变', async () => {
     const wrapper = mountBoard(1)
     await flushAsync()
-    // 默认选中任务 1,删除它
-    const target = storage.__peek('tasks').find(t => t.id === '1')
+    // 默认选中任务 1,删除叶子任务 5(种子结构:1→{2,5},2→{3,4})
+    const leaf = storage.__peek('tasks').find(t => t.id === '5')
+    await wrapper.findComponent({ name: 'TaskList' }).vm.$emit('delete', leaf)
+    await flushAsync()
+
+    expect(storage.__peek('tasks')).toHaveLength(4) // 1,2,3,4 幸存
+    expect(wrapper.find('.detail-title').text()).toBe('用户管理系统') // 选中未被误清
+  })
+
+  test('删除当前选中任务:自动选中剩余第一个(非空态)', async () => {
+    const wrapper = mountBoard(1)
+    await flushAsync()
+    // 先选中任务 2,再删除它(级联删 3、4) → 自动选中剩余第一个(任务 1)
+    await wrapper.findComponent({ name: 'TaskList' }).vm.$emit('select', '2')
+    await flushAsync()
+    const target = storage.__peek('tasks').find(t => t.id === '2')
     await wrapper.findComponent({ name: 'TaskList' }).vm.$emit('delete', target)
     await flushAsync()
 
-    expect(storage.__peek('tasks')).toHaveLength(0)
-    expect(wrapper.find('.empty-detail').exists()).toBe(true)
+    expect(storage.__peek('tasks').map(t => t.id).sort()).toEqual(['1', '5'])
+    // loadTasks 的默认选中把选中切到剩余第一个,而不是空态
+    expect(wrapper.find('.detail-title').text()).toBe('用户管理系统')
   })
 
   test('取消删除时列表与存储不变', async () => {

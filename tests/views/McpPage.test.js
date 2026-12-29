@@ -127,6 +127,22 @@ describe('McpPage 服务启停与配置', () => {
     expect(storage.__peek('mcpServices').find(s => s.id === 1).enabled).toBe(false)
   })
 
+  test('启停失败时开关回滚并提示', async () => {
+    // api 失败:开关已翻转,必须回滚且报错,不能停在"已翻转+假成功"
+    const { mcpApi } = await import('@/api')
+    const spy = vi.spyOn(mcpApi, 'toggleService').mockRejectedValueOnce(new Error('STORAGE_FULL'))
+    const wrapper = await mountPage()
+    const sw = wrapper.findAllComponents({ name: 'ElSwitch' })[0]
+    sw.vm.$emit('update:modelValue', false)
+    sw.vm.$emit('change', false)
+    await flushAsync()
+
+    expect(ElMessage.error).toHaveBeenCalledWith('操作失败，请重试')
+    expect(sw.props('modelValue')).toBe(true) // 已回滚
+    expect(storage.__peek('mcpServices').find(s => s.id === 1).enabled).toBe(true) // 未落库
+    spy.mockRestore()
+  })
+
   test('启动已停用的服务后持久化 enabled=true', async () => {
     const wrapper = await mountPage()
     // 第三个服务 WebScraper 种子为 enabled=false

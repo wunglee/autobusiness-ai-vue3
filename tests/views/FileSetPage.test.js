@@ -133,6 +133,32 @@ describe('FileSetPage 网址增删改', () => {
     expect(ElMessage.success).toHaveBeenCalledWith('网址删除成功')
     expect(urlTable(wrapper).findAll('.el-table__body tr')).toHaveLength(4)
   })
+
+  test('删除网址失败时提示错误(不静默)', async () => {
+    const { filesetApi } = await import('@/api')
+    const spy = vi.spyOn(filesetApi, 'removeUrl').mockRejectedValueOnce(new Error('STORAGE_FULL'))
+    const wrapper = await mountPage()
+    await switchToUrlTab(wrapper)
+
+    await urlTable(wrapper).findAll('button[title="删除"]')[0].trigger('click')
+    await flushAsync()
+
+    expect(ElMessage.error).toHaveBeenCalledWith('删除失败，请重试')
+    expect(urlTable(wrapper).findAll('.el-table__body tr')).toHaveLength(5)
+    spy.mockRestore()
+  })
+
+  test('取消删除网址:列表不变', async () => {
+    ElMessageBox.confirm.mockRejectedValueOnce(new Error('cancel'))
+    const wrapper = await mountPage()
+    await switchToUrlTab(wrapper)
+
+    await urlTable(wrapper).findAll('button[title="删除"]')[0].trigger('click')
+    await flushAsync()
+
+    expect(urlTable(wrapper).findAll('.el-table__body tr')).toHaveLength(5)
+    expect(storage.__peek('urls')).toHaveLength(5)
+  })
 })
 
 describe('FileSetPage 文件批量删除与搜索', () => {

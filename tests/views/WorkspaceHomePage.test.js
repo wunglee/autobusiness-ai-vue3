@@ -240,12 +240,21 @@ describe('WorkspaceHomePage 工作空间操作', () => {
 
     expect(wrapper.find('.el-dialog__title').text()).toBe('编辑工作区')
 
+    // 弹窗带全量字段确认:三个选择字段也必须持久化(此前被静默丢弃)
     wrapper.findComponent(WorkspaceConfigDialog).vm.$emit('confirm', {
-      name: '改名后的空间', description: '', selectedFileSets: [], selectedDatasources: [], selectedAgents: []
+      name: '改名后的空间',
+      description: '',
+      selectedFileSets: ['file-1'],
+      selectedDatasources: ['ds-2'],
+      selectedAgents: ['agent-003']
     })
     await flushAsync()
 
     expect(ElMessage.success).toHaveBeenCalledWith('工作空间已更新')
-    expect(storage.__peek('workspaces')[0].name).toBe('改名后的空间')
+    const ws = storage.__peek('workspaces')[0]
+    expect(ws.name).toBe('改名后的空间')
+    expect(ws.selectedFileSets).toEqual(['file-1'])
+    expect(ws.selectedDatasources).toEqual(['ds-2'])
+    expect(ws.selectedAgents).toEqual(['agent-003'])
   })
 })

@@ -42,10 +42,11 @@ export function useListFilter<T extends { id: any }>() {
                 // 如果没有搜索关键词，显示所有未选中的项目
                 if (!keyword) return true
 
-                // 根据搜索字段进行搜索
+                // 根据搜索字段进行搜索(0/false 等假值也要可搜:空值才短路)
                 return searchFields.some(field => {
                     const value = (item as any)[field]
-                    return value && value.toString().toLowerCase().includes(keyword)
+                    return value !== null && value !== undefined &&
+                        value.toString().toLowerCase().includes(keyword)
                 })
             })
         })
@@ -75,10 +76,11 @@ export function useListFilter<T extends { id: any }>() {
                 // 如果没有搜索关键词，显示所有项目
                 if (!keyword) return true
 
-                // 根据搜索字段进行搜索
+                // 根据搜索字段进行搜索(0/false 等假值也要可搜:空值才短路)
                 return searchFields.some(field => {
                     const value = (item as any)[field]
-                    return value && value.toString().toLowerCase().includes(keyword)
+                    return value !== null && value !== undefined &&
+                        value.toString().toLowerCase().includes(keyword)
                 })
             })
         })

@@ -53,6 +53,22 @@ describe('taskApi.changeStatus 状态流转', () => {
     const updated = await taskApi.changeStatus('1', 'completed')
     expect(updated.progress).toBe(100)
     expect(updated.status).toBe('completed')
+    // changeStatus 刷新 updatedAt
+    expect(updated.updatedAt >= updated.createdAt).toBe(true)
+    expect(typeof updated.updatedAt).toBe('string')
+  })
+
+  test('create 写入类型初始状态,新任务可沿 transitions 流转', async () => {
+    // 回归:create 不写 status 时,带 transitions 的类型下 changeStatus 永久锁死
+    const task = await taskApi.create({ title: '新需求', workspaceId: 1, parentId: null, typeId: '1' })
+    expect(task.status).toBe('pending') // 类型 1 的 initial 状态
+    const moved = await taskApi.changeStatus(task.id, 'analyzing')
+    expect(moved.status).toBe('analyzing')
+  })
+
+  test('类型不存在时 create 不写 status(保持 undefined)', async () => {
+    const task = await taskApi.create({ title: '无类型', workspaceId: 1, parentId: null, typeId: 'ghost' })
+    expect(task.status).toBeUndefined()
   })
 
   test('终态判定看 type=final,不看名字(类型 2 的 approved)', async () => {

@@ -1,4 +1,5 @@
 import { ElMessageBox } from 'element-plus'
+import { isCancelError } from './isCancelError.js'
 
 /**
  * 用于对任何“命名对象”进行增、删、改操作的通用方法
@@ -42,8 +43,9 @@ export function useNamedEntityActions() {
                 }
             )
             return value
-        } catch {
-            return undefined // 用户取消
+        } catch (e) {
+            if (isCancelError(e)) return undefined // 用户取消
+            throw e
         }
     }
 
@@ -83,8 +85,9 @@ export function useNamedEntityActions() {
                 }
             )
             return value
-        } catch {
-            return undefined // 用户取消
+        } catch (e) {
+            if (isCancelError(e)) return undefined // 用户取消
+            throw e
         }
     }
 
@@ -120,8 +123,9 @@ export function useNamedEntityActions() {
                 }
             )
             return true
-        } catch {
-            return false // 用户取消
+        } catch (e) {
+            if (isCancelError(e)) return false // 用户取消
+            throw e
         }
     }
 

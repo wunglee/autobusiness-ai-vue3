@@ -15,10 +15,15 @@ function key(collection) {
 function ensureSeeded() {
   if (localStorage.getItem(SEED_FLAG)) return
   const seed = createSeedData()
-  for (const [collection, items] of Object.entries(seed)) {
-    localStorage.setItem(key(collection), JSON.stringify(items))
+  try {
+    for (const [collection, items] of Object.entries(seed)) {
+      localStorage.setItem(key(collection), JSON.stringify(items))
+    }
+    localStorage.setItem(SEED_FLAG, '1')
+  } catch (e) {
+    // 配额超限/被禁用:与 saveCollection 同语义(不置 flag,下次访问会重试)
+    throw new Error('STORAGE_FULL', { cause: e })
   }
-  localStorage.setItem(SEED_FLAG, '1')
 }
 
 /**
